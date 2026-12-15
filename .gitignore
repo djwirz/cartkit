@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+__pycache__/
+*.pyc
+.venv/
+build/
+*.nes
+*.dbg
+*.mlb
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

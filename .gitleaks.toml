@@ -1,0 +1,5 @@
+# gitleaks config: the default rules, no allowlist needed yet.
+title = "cartkit"
+
+[extend]
+useDefault = true
