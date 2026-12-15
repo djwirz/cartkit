@@ -1,0 +1,102 @@
+# cartkit: spec
+
+Status: Draft for PR #1 · Date: 2026-12-15 · Owner: Dan
+
+Items marked **(unverified)** come from memory or a quick read, not from a check against current docs or a run on this machine. The last section lists them.
+
+## 1. Problem and goal
+
+Dan wants to make a Nintendo ROM. The first thing a game needs is not a game but a dev cycle: write source, build a ROM, see it run, repeat, quickly, with a way to check a change without watching the screen. cartkit builds that cycle for the NES and stops at the first milestone: a ROM that boots, shows a background and one sprite, and moves the sprite with the controller. It is shaped so a game can later be built on it.
+
+## 2. Non-goals
+
+A game; sound; scrolling; animation; mappers beyond NROM ([ADR 0003](adr/0003-nrom-mapper.md)); C code ([ADR 0002](adr/0002-ca65-assembly-only.md)); flash-cart or real-hardware support; a release pipeline; any commercial ROM or Nintendo asset.
+
+## 3. Appetite
+
+- **Time:** a weekend for the first milestone is the honest estimate, and a second weekend is likely, because 6502 assembly and the PPU's rules are new to Dan. Four small PRs after this one.
+- **Money:** nothing. No cloud, no paid tool.
+- **If time runs short, cut in this order:** the README GIF and case study; `make watch`; debug-symbol polish. Never cut: the build, the headless test, CI, the asset tool.
+- **Rank:** after the queued backlog (postings-driven work comes first). This is a side project with a smaller portfolio signal; see section 10.
+
+## 4. How the loop works
+
+```
+src/*.s ─ca65─▶ build/*.o ─ld65 (cfg/nrom.cfg)─▶ build/cartkit.nes ─▶ Mesen 2   (make run, by eye)
+assets/*.png ─tools/png2chr.py─▶ build/*.chr ─(linked in)─▲                └▶ cynes + pytest (make test, in CI)
+```
+
+- **Source:** ca65 assembly in `src/`: a header, reset code, an NMI handler (vertical-blank interrupt) that copies sprite data to the PPU by DMA and reads the controller, and a main loop.
+- **Linker config:** `cfg/nrom.cfg`, written by hand, not copied from a library ([ADR 0004](adr/0004-make-and-python-tools.md)). It lays out the iNES header, 32 KiB of program ROM and 8 KiB of tile ROM.
+- **Assets:** 8x8-pixel tiles drawn as small PNGs with at most four colours; `tools/png2chr.py` writes the NES's two-bit-per-pixel tile format and a palette include ([ADR 0006](adr/0006-python-asset-pipeline.md)).
+- **Run by eye:** `make run` builds and opens the ROM in Mesen 2, the debugger-grade emulator ([ADR 0005](adr/0005-mesen-for-humans-cynes-for-ci.md)).
+- **Run by machine:** `make test` builds the ROM and runs pytest. The tests use the `cynes` Python package to run the ROM headless, press buttons and read the frame ([ADR 0007](adr/0007-ci-builds-and-runs-the-rom-headless.md)).
+
+## 5. Layout (proposed)
+
+```
+src/            ca65 source (main.s, header, nmi, input, ...)
+cfg/nrom.cfg    ld65 memory map
+assets/         PNG art
+tools/          png2chr.py and friends (Python)
+tests/          pytest: tool unit tests, headless ROM tests
+docs/           spec, ADRs, dev-loop notes
+Makefile        rom, run, test, watch, clean
+```
+
+## 6. Milestone and slice plan (one PR each, after this spec)
+
+1. **Toolchain skeleton.** Makefile, `cfg/nrom.cfg`, a minimal ROM that boots and fills the screen with one colour, `pyproject.toml` with uv, ruff and pytest, a first test (header is valid, ROM size right), the CI build job, branch ruleset file. Measure and report the build time in words.
+2. **Asset pipeline.** `png2chr.py` with unit tests (known PNG in, known bytes out, rejects images with more than four colours); a palette file format; first background tile and sprite from PNGs, linked into the ROM.
+3. **Background, sprite, controller.** Draw a background, one sprite via OAM DMA, read the controller in NMI, move the sprite. Headless tests: sprite present at the start position; moves right, left, up, down; stays on screen.
+4. **The dev loop.** `make run` (open in Mesen 2), `make watch` (rebuild on change), debug symbols loaded in Mesen, `docs/dev-loop.md` written from what was learned, including what was slow or wrong.
+5. **Optional:** README GIF from an emulator capture; case study with "how AI was used and where it was wrong".
+
+Milestone is done when slice 3 merges. The goal "a fast dev loop" is done when slice 4 merges.
+
+## 7. Testing (and what it cannot see)
+
+- **Python tools:** ordinary unit tests.
+- **ROM, headless:** `cynes` runs the ROM frame by frame, returns a 256x240 RGB frame, and takes controller input. A spike on 2026-12-15 (hand-written ROM, scratch directory, not in this repo) found the sprite's top-left pixel at x=128 and at x=147 after holding Right for 20 frames; i.e. it works and the movement is measurable, with about one pixel per frame. Tests should assert on movement direction and a range, not exact pixels, to avoid pinning emulator timing.
+- **Cannot see:** whether the code fits in vertical blank on real hardware, exact cycle timing, sprite flicker limits, and anything that differs between `cynes` and real hardware. Those are checked by eye in Mesen and are not CI claims. **(unverified)**: that `cynes` matches Mesen on this ROM; the first headless test slice should also run the same ROM in Mesen and compare by eye.
+- **No assembly unit tests.** Assembly is tested through the built ROM only.
+
+## 8. CI
+
+On every PR and push to `main`: install uv, `uv sync --locked`, install cc65 (apt on Ubuntu, **(unverified)** package name and version; if apt's version is old, build from the cc65 release tarball), `make rom`, `ruff check`, `ruff format --check`, `pytest`. Upload the built ROM as an artifact. Gitleaks runs as in token-keeper. The planning PR has only the gitleaks job, because there is no code to build yet.
+
+Mesen is never run in CI.
+
+## 9. Security and hygiene
+
+No secrets, no accounts. Pinned actions and locked Python dependencies, with Dependabot monthly as in token-keeper (added in slice 1). Mesen is downloaded by hand from its official GitHub releases and not committed. No ROM binaries are committed (`.gitignore`); no copyrighted ROMs ever.
+
+## 10. What the project shows, and does not show, for a portfolio
+
+**Shows:** curiosity and range; comfort in a low-level language and a hardware-constrained platform; build-system and CI craft; Python tooling around an unusual target; an end-to-end test that runs the artifact; decisions written down.
+
+**Does not show:** anything about cloud, web, data, LLMs or healthcare, which is what the postings searched so far ask for; production engineering at scale; a deployed or used product. Assembly size is small, and the first milestone is a few hundred lines, not a body of work. A reader will see a toy that works. It is worth building because Dan wants to, and the case study (if one is written) should say that, not dress it up as a career move. Do not put it ahead of backlog items that close résumé gaps.
+
+## 11. Acceptance criteria (first milestone, depth 3)
+
+- A clean checkout builds a ROM with `make` given cc65 and uv.
+- The ROM boots in Mesen 2, shows a background and one sprite, and the sprite moves with the d-pad.
+- `make test` and CI run the headless test and it passes; it fails if the sprite does not move (check by breaking the code once and noting it in the PR).
+- At least the ADRs in this PR; one more for any decision the slices reverse.
+- README says plainly what it is and is not, and how to run it.
+
+## 12. Open questions
+
+1. Does Mesen 2 on this Intel Mac launch a ROM from the command line, and does it load a symbol file written by ld65? **(unverified)** Settle in slice 4; `make run` falls back to `open -a` if not.
+2. Does `cynes` build cleanly on the CI runner and on this machine? On this machine it installed, but PyPI lists macOS wheels for arm64 only, so it built from source here; Linux x86-64 wheels exist. **(unverified)** that it is pinned and stays maintained: version 0.1.3, and PyPI shows no licence field.
+3. Do ca65 and ld65 from apt on `ubuntu-latest` match the 2.18 installed here? Slice 1 settles it.
+4. Palette: how many background and sprite palettes does the milestone need? Probably one each; decide in slice 2.
+5. Is a `make watch` dependency (`watchfiles`) worth it, or is a shell loop enough? Slice 4.
+
+## 13. Unverified claims, collected
+
+- Mesen 2's command-line behaviour and symbol-file support (open question 1).
+- `cynes` licence and its long-term maintenance (open question 2).
+- Apt package name and version for cc65 on Ubuntu (section 8).
+- That `cynes` and Mesen agree on this ROM (section 7).
+- Everything about the 6502 and PPU in the ADRs is from general knowledge; slice 1 and 3 will confirm it by running code, and any wrong claim gets corrected by a new ADR or a note in the PR.
