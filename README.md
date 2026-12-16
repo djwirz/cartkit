@@ -2,11 +2,11 @@
 
 A from-scratch dev loop for the Nintendo Entertainment System: write 6502 assembly, run `make`, and a ROM boots in an emulator within seconds. CI builds the ROM on every pull request and runs it headless to check that a sprite moves when a button is pressed.
 
-**Status: slice 2 of 4 (asset pipeline).** `make` builds a ROM that boots to a solid background colour, with the first background and sprite tiles built from PNGs and linked in; nothing draws them yet. The spec and decisions are in [docs/](docs/spec.md); the first milestone is a ROM that boots, shows a background and one sprite, and moves it with the controller. It is not a game.
+**Status: slice 3 of 4 (first milestone code-complete).** `make` builds a ROM that boots, draws a brick floor and one sprite, and moves the sprite with the d-pad; `make test` runs it headless and checks that it moves. Not a game. The spec and decisions are in [docs/](docs/spec.md); the first milestone is a ROM that boots, shows a background and one sprite, and moves it with the controller. It is not a game.
 
 ```
 make          # build build/cartkit.nes
-make test     # build, then ruff and pytest (tool unit tests, ROM header, size and tile data)
+make test     # build, then ruff and pytest (tool unit tests, ROM header, size and tile data, and headless runs of the ROM)
 make clean
 ```
 
