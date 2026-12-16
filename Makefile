@@ -14,7 +14,7 @@ DBG   := $(BUILD)/cartkit.dbg
 SRC   := $(wildcard src/*.s)
 OBJ   := $(patsubst src/%.s,$(BUILD)/%.o,$(SRC))
 
-.PHONY: rom run watch test clean
+.PHONY: rom run watch gif test clean
 .DEFAULT_GOAL := rom
 
 rom: $(ROM)
@@ -55,6 +55,11 @@ run: rom
 # Rebuild and reload whenever a source, config, asset or tool file changes.
 watch:
 	uv run watchfiles --target-type command "$(MAKE) run" src cfg assets tools
+
+# The README's animated GIF, played from the ROM by tools/capture_gif.py in cynes. The
+# same ROM gives the same file; the GIF is committed, regenerate it after changing the ROM.
+gif: rom
+	uv run python tools/capture_gif.py $(ROM) -o docs/ship.gif
 
 # ruff for the Python, pytest for the ROM file (and later the tools and headless runs).
 test: rom
