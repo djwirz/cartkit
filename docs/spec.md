@@ -50,9 +50,9 @@ Makefile        rom, run, test, watch, clean
 2. **Asset pipeline.** `png2chr.py` with unit tests (known PNG in, known bytes out, rejects images with more than four colours); a palette file format; first background tile and sprite from PNGs, linked into the ROM.
 3. **Background, sprite, controller.** Draw a background, one sprite via OAM DMA, read the controller in NMI, move the sprite. Headless tests: sprite present at the start position; moves right, left, up, down; stays on screen.
 4. **The dev loop.** `make run` (open in Mesen 2), `make watch` (rebuild on change), debug symbols loaded in Mesen, `docs/dev-loop.md` written from what was learned, including what was slow or wrong.
-5. **Optional:** README GIF from an emulator capture; case study with "how AI was used and where it was wrong".
+5. **Optional (done):** README GIF from an emulator capture (`make gif`, `cynes`, [docs/ship.gif](ship.gif)); [case study](case-study.md) with how it was built and what went wrong.
 
-Milestone is done when slice 3 merges. The goal "a fast dev loop" is done when slice 4 merges.
+Milestone is done when slice 3 merges. The goal "a fast dev loop" is done when slice 4 merges. Slice 5 was optional and is done.
 
 ## 7. Testing (and what it cannot see)
 
