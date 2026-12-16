@@ -9,7 +9,6 @@ import mkpalette
 import png2chr
 
 ROOT = Path(__file__).resolve().parent.parent
-ROM_PATH = ROOT / "build" / "cartkit.nes"
 
 HEADER_SIZE = 16
 PRG_SIZE = 32 * 1024
@@ -17,10 +16,8 @@ CHR_SIZE = 8 * 1024
 
 
 @pytest.fixture(scope="module")
-def rom() -> bytes:
-    if not ROM_PATH.exists():
-        pytest.fail(f"{ROM_PATH} not found: run `make` first (or use `make test`)")
-    return ROM_PATH.read_bytes()
+def rom(rom_path: Path) -> bytes:
+    return rom_path.read_bytes()
 
 
 def test_header_magic(rom: bytes) -> None:

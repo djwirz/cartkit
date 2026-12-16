@@ -3,7 +3,7 @@
 A NES development loop: build a ROM from ca65 assembly, run it in an emulator, and test it headless in CI. First milestone: boot, show a background and one sprite, move it with the controller. Not a game yet. Use they/them for Dan.
 
 ## Status
-Slice 2 (asset pipeline) in progress; slice 1 (PR #2) and PR #1 merged. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
+Slice 3 (background, sprite, controller) in progress; slices 1-2 and the spec merged. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
 
 ## How we work
 - Pull requests only; never push to `main`. Merged PRs are the project's record.
