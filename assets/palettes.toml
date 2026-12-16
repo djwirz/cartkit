@@ -1,0 +1,11 @@
+# NES palettes (ADR 0008). Each colour is a number 0x00-0x3F into the NES master
+# palette. Up to four palettes per kind; the milestone needs one of each.
+# The first colour of the first background palette is the screen's backdrop colour.
+
+background = [
+    [0x21, 0x16, 0x27, 0x18],  # light blue backdrop, then three more colours (names unverified)
+]
+
+sprite = [
+    [0x21, 0x30, 0x11, 0x2A],  # slot 0 is transparent for sprites (unverified), then three colours
+]

@@ -16,9 +16,26 @@ rom: $(ROM)
 $(ROM): $(OBJ) cfg/nrom.cfg
 	$(LD65) -C cfg/nrom.cfg -o $@ $(OBJ)
 
+# Generated assets (ADR 0006, ADR 0008): PNG -> tiles, TOML -> palette include.
+# Each tile sheet is padded to 4096 bytes, one NES pattern table.
+GENERATED := $(BUILD)/bg.chr $(BUILD)/sprites.chr $(BUILD)/palette.inc
+
+$(BUILD)/bg.chr: assets/background.png tools/png2chr.py | $(BUILD)
+	uv run python tools/png2chr.py $< -o $@ --size 4096
+
+$(BUILD)/sprites.chr: assets/sprites.png tools/png2chr.py | $(BUILD)
+	uv run python tools/png2chr.py $< -o $@ --size 4096
+
+$(BUILD)/palette.inc: assets/palettes.toml tools/mkpalette.py | $(BUILD)
+	uv run python tools/mkpalette.py $< -o $@
+
 # --create-dep writes a .d file listing included files, so edits to them rebuild.
 $(BUILD)/%.o: src/%.s | $(BUILD)
-	$(CA65) --create-dep $(BUILD)/$*.d -o $@ $<
+	$(CA65) -I $(BUILD) --bin-include-dir $(BUILD) --create-dep $(BUILD)/$*.d -o $@ $<
+
+# main.s pulls in the generated tiles and palette; the .d file may not list .incbin
+# files, so name them here to be sure edits to the art rebuild the ROM.
+$(BUILD)/main.o: $(GENERATED)
 
 $(BUILD):
 	mkdir -p $(BUILD)

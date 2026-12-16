@@ -3,7 +3,7 @@
 A NES development loop: build a ROM from ca65 assembly, run it in an emulator, and test it headless in CI. First milestone: boot, show a background and one sprite, move it with the controller. Not a game yet. Use they/them for Dan.
 
 ## Status
-Slice 1 (toolchain skeleton) in progress; PR #1 (spec and ADRs) merged. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
+Slice 2 (asset pipeline) in progress; slice 1 (PR #2) and PR #1 merged. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
 
 ## How we work
 - Pull requests only; never push to `main`. Merged PRs are the project's record.
@@ -16,6 +16,7 @@ Slice 1 (toolchain skeleton) in progress; PR #1 (spec and ADRs) merged. Read `do
 
 ## Constraints
 - Never employer code, data or names beyond what's public. No commercial ROMs, Nintendo assets or copyrighted art; art is original or public domain.
+- Art is indexed PNGs in `assets/` (pixel value = palette index) and palettes are `assets/palettes.toml`; see ADR 0008. Generated files go in `build/`.
 - Python for tooling (uv, ruff, pytest); ca65 assembly for the ROM (ADR 0002). No C layer, no NES framework.
 - Free tools only; no cloud account.
 - No ROM binaries in the repo; the built ROM is a CI artifact.

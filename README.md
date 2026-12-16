@@ -2,11 +2,11 @@
 
 A from-scratch dev loop for the Nintendo Entertainment System: write 6502 assembly, run `make`, and a ROM boots in an emulator within seconds. CI builds the ROM on every pull request and runs it headless to check that a sprite moves when a button is pressed.
 
-**Status: slice 1 of 4 (toolchain skeleton).** `make` builds a ROM that boots to a solid background colour; nothing more yet. The spec and decisions are in [docs/](docs/spec.md); the first milestone is a ROM that boots, shows a background and one sprite, and moves it with the controller. It is not a game.
+**Status: slice 2 of 4 (asset pipeline).** `make` builds a ROM that boots to a solid background colour, with the first background and sprite tiles built from PNGs and linked in; nothing draws them yet. The spec and decisions are in [docs/](docs/spec.md); the first milestone is a ROM that boots, shows a background and one sprite, and moves it with the controller. It is not a game.
 
 ```
 make          # build build/cartkit.nes
-make test     # build, then ruff and pytest (checks the ROM file's header and size)
+make test     # build, then ruff and pytest (tool unit tests, ROM header, size and tile data)
 make clean
 ```
 
@@ -19,7 +19,7 @@ ca65 assembly linked by ld65 (cc65 suite), NROM mapper, a Makefile, Python tools
 It is a learning and tooling project: a working edit-build-run loop, a tested asset pipeline and a ROM small enough to read in an evening. It is not a game, has no sound, no scrolling and no real-hardware support, and it says nothing about cloud, web or data work. Section 10 of the spec says what it does and does not show.
 
 ## Requirements
-cc65 (tested with 2.18), make, [uv](https://docs.astral.sh/uv/), and [Mesen 2](https://github.com/SourMesen/Mesen2) to run the ROM by hand.
+cc65 (tested with 2.18), make, [uv](https://docs.astral.sh/uv/), and [Mesen 2 as MesenCE](https://github.com/nesdev-org/MesenCE/releases) (the maintained fork; tested with 2.2.1) to run the ROM by hand. On macOS, Mesen needs SDL2; see spec open question 1 for a Homebrew gotcha.
 
 ## Licence
 MIT.

@@ -1,6 +1,6 @@
 # cartkit: spec
 
-Status: Draft for PR #1 · Date: 2026-12-15 · Owner: Dan
+Status: Living document (PR #1 merged; updated in slices 1-2) · Date: 2026-12-15 · Owner: Dan
 
 Items marked **(unverified)** come from memory or a quick read, not from a check against current docs or a run on this machine. The last section lists them.
 
@@ -69,7 +69,7 @@ Mesen is never run in CI.
 
 ## 9. Security and hygiene
 
-No secrets, no accounts. Pinned actions and locked Python dependencies, with Dependabot monthly as in token-keeper (added in slice 1). Mesen is downloaded by hand from its official GitHub releases and not committed. No ROM binaries are committed (`.gitignore`); no copyrighted ROMs ever.
+No secrets, no accounts. Pinned actions and locked Python dependencies, with Dependabot monthly as in token-keeper (added in slice 1). Mesen is downloaded by hand from the MesenCE releases page (below) and not committed. No ROM binaries are committed (`.gitignore`); no copyrighted ROMs ever.
 
 ## 10. What the project shows, and does not show, for a portfolio
 
@@ -87,10 +87,10 @@ No secrets, no accounts. Pinned actions and locked Python dependencies, with Dep
 
 ## 12. Open questions
 
-1. Does Mesen 2 on this Intel Mac launch a ROM from the command line, and does it load a symbol file written by ld65? **(unverified)** Settle in slice 4; `make run` falls back to `open -a` if not.
+1. Does Mesen 2 on this Intel Mac launch a ROM from the command line, and does it load a symbol file written by ld65? **(unverified)** Settle in slice 4; `make run` falls back to `open -a` if not. The emulator in use is MesenCE 2.2.1 (`nesdev-org/MesenCE`, the maintained fork; `SourMesen/Mesen2` is archived at 2.1.1). It runs on this Mac (slice 1 ROM seen booting, 2026-12-16), after fixing SDL2: Homebrew's `sdl2` is now sdl2-compat, and Mesen looks for `libSDL2-2.0.0.dylib` under `/usr/local/opt/sdl2/lib`, which was copied there by hand from the old keg.
 2. Does `cynes` build cleanly on the CI runner and on this machine? On this machine it installed, but PyPI lists macOS wheels for arm64 only, so it built from source here; Linux x86-64 wheels exist. **(unverified)** that it is pinned and stays maintained: version 0.1.3, and PyPI shows no licence field.
-3. Do ca65 and ld65 from apt on `ubuntu-latest` match the 2.18 installed here? Slice 1 settles it.
-4. Palette: how many background and sprite palettes does the milestone need? Probably one each; decide in slice 2.
+3. ~~Do ca65 and ld65 from apt on `ubuntu-latest` match the 2.18 installed here?~~ Settled in slice 1 (2026-12-16): the apt package `cc65` installs 2.19-2build1, whose `ca65 --version` prints V2.18, and `make test` passes on the runner.
+4. ~~Palette: how many background and sprite palettes does the milestone need?~~ One each; file format in [ADR 0008](adr/0008-asset-formats.md) (slice 2).
 5. Is a `make watch` dependency (`watchfiles`) worth it, or is a shell loop enough? Slice 4.
 
 ## 13. Unverified claims, collected
@@ -99,4 +99,4 @@ No secrets, no accounts. Pinned actions and locked Python dependencies, with Dep
 - `cynes` licence and its long-term maintenance (open question 2).
 - Apt package name and version for cc65 on Ubuntu (section 8).
 - That `cynes` and Mesen agree on this ROM (section 7).
-- Everything about the 6502 and PPU in the ADRs is from general knowledge; slice 1 and 3 will confirm it by running code, and any wrong claim gets corrected by a new ADR or a note in the PR.
+- Everything about the 6502 and PPU in the ADRs is from general knowledge; slices 1-3 confirm it by running code (slice 2 so far: the nametable RAM is not zero at power-on in `cynes`), and any wrong claim gets corrected by a new ADR or a note in the PR.
