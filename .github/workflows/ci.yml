@@ -12,9 +12,28 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Slice 1 adds the build and headless-test job (spec section 8). Until there is code,
-# the planning PR is checked for secrets only.
 jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    # A hang outside pytest (apt, uv sync) would otherwise hold the check for GitHub's
+    # default of six hours.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Package name and version are unverified until this job runs (spec open question 3);
+      # the version is printed so the log records what the runner used.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cc65
+      - run: ca65 --version
+      - run: uv sync --locked
+      - run: make test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cartkit-rom
+          path: build/cartkit.nes
+          if-no-files-found: error
+
   gitleaks:
     name: Secret scan
     runs-on: ubuntu-latest
