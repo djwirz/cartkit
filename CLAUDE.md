@@ -3,7 +3,7 @@
 A NES development loop: build a ROM from ca65 assembly, run it in an emulator, and test it headless in CI. First milestone: boot, show a background and one sprite, move it with the controller. Not a game yet. Use they/them for Dan.
 
 ## Status
-Slice 3 (background, sprite, controller) in progress; slices 1-2 and the spec merged. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
+Slice 4 (dev loop) in progress; the first milestone (slices 1-3) and the spec are merged. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
 
 ## How we work
 - Pull requests only; never push to `main`. Merged PRs are the project's record.
@@ -26,4 +26,4 @@ Slice 3 (background, sprite, controller) in progress; slices 1-2 and the spec me
 - Target depth: tests and CI, ADRs. "Deployed" and "observability" don't apply to a ROM; don't fake them.
 
 ## Commands
-`make` builds the ROM; `make test` builds, then runs ruff and pytest; `make clean`. Planned for slice 4: `make run` (open in Mesen 2) and `make watch` (rebuild on change).
+`make` builds the ROM (and `build/cartkit.dbg` symbols); `make run` opens it in Mesen (`MESEN` in the environment or untracked `local.mk`); `make watch` rebuilds and reopens on change; `make test` builds, then runs ruff and pytest; `make clean`. See `docs/dev-loop.md`.

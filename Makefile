@@ -1,20 +1,26 @@
 # cartkit build. Needs cc65 (ca65, ld65), make and uv. Works with GNU Make 3.81.
 
+# Machine-specific settings (for example MESEN), not committed. See docs/dev-loop.md.
+-include local.mk
+
 CA65 ?= ca65
 LD65 ?= ld65
+# The Mesen executable inside the app bundle. Override in local.mk or the environment.
+MESEN ?= /Applications/Mesen.app/Contents/MacOS/Mesen
 
 BUILD := build
 ROM   := $(BUILD)/cartkit.nes
+DBG   := $(BUILD)/cartkit.dbg
 SRC   := $(wildcard src/*.s)
 OBJ   := $(patsubst src/%.s,$(BUILD)/%.o,$(SRC))
 
-.PHONY: rom test clean
+.PHONY: rom run watch test clean
 .DEFAULT_GOAL := rom
 
 rom: $(ROM)
 
 $(ROM): $(OBJ) cfg/nrom.cfg
-	$(LD65) -C cfg/nrom.cfg -o $@ $(OBJ)
+	$(LD65) -C cfg/nrom.cfg --dbgfile $(DBG) -o $@ $(OBJ)
 
 # Generated assets (ADR 0006, ADR 0008): PNG -> tiles, TOML -> palette include.
 # Each tile sheet is padded to 4096 bytes, one NES pattern table.
@@ -29,9 +35,10 @@ $(BUILD)/sprites.chr: assets/sprites.png tools/png2chr.py | $(BUILD)
 $(BUILD)/palette.inc: assets/palettes.toml tools/mkpalette.py | $(BUILD)
 	uv run python tools/mkpalette.py $< -o $@
 
-# --create-dep writes a .d file listing included files, so edits to them rebuild.
+# -g puts debug info in the object so ld65 can write the .dbg symbol file Mesen loads
+# (ADR 0010). --create-dep writes a .d file listing included files, so edits to them rebuild.
 $(BUILD)/%.o: src/%.s | $(BUILD)
-	$(CA65) -I $(BUILD) --bin-include-dir $(BUILD) --create-dep $(BUILD)/$*.d -o $@ $<
+	$(CA65) -g -I $(BUILD) --bin-include-dir $(BUILD) --create-dep $(BUILD)/$*.d -o $@ $<
 
 # main.s pulls in the generated tiles and palette; the .d file may not list .incbin
 # files, so name them here to be sure edits to the art rebuild the ROM.
@@ -39,6 +46,15 @@ $(BUILD)/main.o: $(GENERATED)
 
 $(BUILD):
 	mkdir -p $(BUILD)
+
+# Build, then open the ROM in a fresh Mesen, replacing the one this started last time
+# (tools/runmesen.py, ADR 0010). A Mesen you started by hand is never touched.
+run: rom
+	@uv run python tools/runmesen.py "$(MESEN)" "$(CURDIR)/$(ROM)" "$(BUILD)/mesen.pid"
+
+# Rebuild and reload whenever a source, config, asset or tool file changes.
+watch:
+	uv run watchfiles --target-type command "$(MAKE) run" src cfg assets tools
 
 # ruff for the Python, pytest for the ROM file (and later the tools and headless runs).
 test: rom
