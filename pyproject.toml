@@ -1,0 +1,27 @@
+[project]
+name = "cartkit"
+version = "0.1.0"
+description = "A NES dev loop: ca65 assembly, a Makefile, Python tools and headless ROM tests."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-timeout>=2.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+# Tools and tests, not an installable package.
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# A hung ROM or tool must not hold a CI runner (ADR 0007).
+timeout = 30
