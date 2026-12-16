@@ -2,15 +2,17 @@
 
 A from-scratch dev loop for the Nintendo Entertainment System: write 6502 assembly, run `make`, and a ROM boots in an emulator within seconds. CI builds the ROM on every pull request and runs it headless to check that a sprite moves when a button is pressed.
 
-**Status: slice 3 of 4 (first milestone code-complete).** `make` builds a ROM that boots, draws a brick floor and one sprite, and moves the sprite with the d-pad; `make test` runs it headless and checks that it moves. Not a game. The spec and decisions are in [docs/](docs/spec.md); the first milestone is a ROM that boots, shows a background and one sprite, and moves it with the controller. It is not a game.
+**Status: first milestone and dev loop done (slices 1-4).** `make` builds a ROM that boots, draws a brick floor and one sprite, and moves the sprite with the d-pad; `make test` runs it headless and checks that it moves. Not a game. The spec and decisions are in [docs/](docs/spec.md); the first milestone is a ROM that boots, shows a background and one sprite, and moves it with the controller. It is not a game.
 
 ```
 make          # build build/cartkit.nes
-make test     # build, then ruff and pytest (tool unit tests, ROM header, size and tile data, and headless runs of the ROM)
+make run      # build, then open the ROM in Mesen (set MESEN, see docs/dev-loop.md)
+make watch    # rebuild and reopen in Mesen whenever a source or asset file changes
+make test     # build, then ruff and pytest (tool unit tests, ROM header, size and tile data, symbols, and headless runs of the ROM)
 make clean
 ```
 
-`make run` and `make watch` arrive in slice 4; until then open `build/cartkit.nes` in Mesen 2 by hand.
+How the loop works, how to set up Mesen on a Mac, and what was slow or wrong along the way: [docs/dev-loop.md](docs/dev-loop.md).
 
 ## Plan in one paragraph
 ca65 assembly linked by ld65 (cc65 suite), NROM mapper, a Makefile, Python tools for turning PNGs into tiles, Mesen 2 to develop with, and the `cynes` Python emulator for headless tests in CI. See the [spec](docs/spec.md) and the [decisions](docs/adr/).

@@ -1,6 +1,6 @@
 # cartkit: spec
 
-Status: Living document (PR #1 merged; updated in slices 1-3) · Date: 2026-12-15 · Owner: Dan
+Status: Living document (PR #1 merged; updated in slices 1-4) · Date: 2026-12-15 · Owner: Dan
 
 Items marked **(unverified)** come from memory or a quick read, not from a check against current docs or a run on this machine. The last section lists them.
 
@@ -87,16 +87,16 @@ No secrets, no accounts. Pinned actions and locked Python dependencies, with Dep
 
 ## 12. Open questions
 
-1. Does Mesen 2 on this Intel Mac launch a ROM from the command line, and does it load a symbol file written by ld65? **(unverified)** Settle in slice 4; `make run` falls back to `open -a` if not. The emulator in use is MesenCE 2.2.1 (`nesdev-org/MesenCE`, the maintained fork; `SourMesen/Mesen2` is archived at 2.1.1). It runs on this Mac (slice 1 ROM seen booting, 2026-12-16), after fixing SDL2: Homebrew's `sdl2` is now sdl2-compat, and Mesen looks for `libSDL2-2.0.0.dylib` under `/usr/local/opt/sdl2/lib`, which was copied there by hand from the old keg.
+1. ~~Does Mesen 2 on this Intel Mac launch a ROM from the command line, and does it load a symbol file written by ld65?~~ Settled in slice 4 (2026-12-16, MesenCE 2.2.1, [ADR 0010](adr/0010-run-watch-and-symbols.md)): `Mesen <rom>` opens the ROM, and it auto-imports `build/cartkit.dbg` (confirmed by a headless Lua label lookup). Its single-instance hand-off did not work here, so `make run` restarts its own Mesen. Still **(unverified)**: the debugger's source view, by eye. The emulator is MesenCE (`nesdev-org/MesenCE`, the maintained fork; `SourMesen/Mesen2` is archived at 2.1.1). It needed a hand-copied SDL2 library on this Mac; see `docs/dev-loop.md`.
 2. Does `cynes` build cleanly on the CI runner and on this machine? On this machine (Intel Mac, Python 3.12) it built from source in about half a minute, because PyPI lists macOS wheels for arm64 only; PyPI has a Linux x86-64 CPython 3.12 wheel, which CI should use (settled when slice 3's CI run passes). **(unverified)**: its licence (the PyPI licence field is empty, the source files carry a GNU licence header) and its long-term maintenance; it is a test-only dependency, pinned to `>=0.1.3,<0.2` in `pyproject.toml` and locked.
 3. ~~Do ca65 and ld65 from apt on `ubuntu-latest` match the 2.18 installed here?~~ Settled in slice 1 (2026-12-16): the apt package `cc65` installs 2.19-2build1, whose `ca65 --version` prints V2.18, and `make test` passes on the runner.
 4. ~~Palette: how many background and sprite palettes does the milestone need?~~ One each; file format in [ADR 0008](adr/0008-asset-formats.md) (slice 2).
-5. Is a `make watch` dependency (`watchfiles`) worth it, or is a shell loop enough? Slice 4.
+5. ~~Is a `make watch` dependency (`watchfiles`) worth it, or is a shell loop enough?~~ `watchfiles`, a pinned dev dependency (ADR 0010).
 
 ## 13. Unverified claims, collected
 
-- Mesen 2's command-line behaviour and symbol-file support (open question 1).
+- Mesen's debugger source view and the debugger and tile viewer menu names (open question 1); not looked at by eye.
 - `cynes` licence and its long-term maintenance (open question 2).
 - Apt package name and version for cc65 on Ubuntu (section 8).
-- That `cynes` and Mesen agree on this ROM (section 7): slice 3's PR records whether it was compared by eye.
+- That `cynes` and Mesen agree on this ROM (section 7): agreed on the program's state (position and clamps, checked headless on 2026-12-16) and on the ship moving by eye; pixel-level rendering was not compared.
 - Everything about the 6502 and PPU in the ADRs is from general knowledge; slices 1-3 confirm it by running code. Confirmed in `cynes` (not yet on real hardware): nametable RAM is not zeroed at power-on; sprite pixels are drawn from one line below the sprite's Y byte; palette index 0 is transparent for sprites; PPUCTRL bit 3 selects the sprite pattern table; the controller reads out A first and Right last, and any wrong claim gets corrected by a new ADR or a note in the PR.
