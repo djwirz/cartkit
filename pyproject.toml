@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "A NES dev loop: ca65 assembly, a Makefile, Python tools and headless ROM tests."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "pillow>=13.0.0",
+]
 
 [dependency-groups]
 dev = [
@@ -20,8 +22,11 @@ package = false
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# tools/ holds importable modules that the tests import by name.
+src = ["tools", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tools"]
 # A hung ROM or tool must not hold a CI runner (ADR 0007).
 timeout = 30

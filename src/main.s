@@ -1,4 +1,5 @@
-; Slice 1: boot, set one background colour, stop. No sprites, no NMI work yet.
+; Slices 1-2: boot, load the palettes, stop. The tiles from assets/*.png are linked into
+; the tile ROM but nothing draws them yet (slice 3). No NMI work yet.
 ;
 ; Hardware facts here come from general knowledge and are UNVERIFIED until the
 ; boot test in the PR has run them. Register names:
@@ -19,8 +20,6 @@ PPUADDR   = $2006
 PPUDATA   = $2007
 DMC_FREQ  = $4010
 APU_FRAME = $4017
-
-BG_COLOR  = $21         ; a light blue in the NES palette
 
 .segment "CODE"
 
@@ -60,13 +59,41 @@ reset:
     bit PPUSTATUS
     bpl @vblank2        ; second vblank: the PPU is now ready to accept writes
 
-    ; Set the universal background colour: palette RAM $3F00 in the PPU's space.
+    ; Copy the 32-byte palette table into the PPU's palette memory at $3F00-$3F1F.
+    ; Writing PPUADDR twice sets the address; each PPUDATA write then stores one byte
+    ; and moves the address on by one. The first byte ($3F00) is the backdrop colour.
     lda #$3F
     sta PPUADDR         ; high byte first
     lda #$00
     sta PPUADDR         ; then low byte
-    lda #BG_COLOR
+    ldx #0
+@palette:
+    lda palette,x       ; palette: generated into build/palette.inc from assets/palettes.toml
     sta PPUDATA
+    inx
+    cpx #32
+    bne @palette
+
+    ; Clear the nametables. A nametable is the grid of tile numbers the background draws
+    ; (32x30 tiles plus attribute bytes, about 1 KiB each); the PPU's 2 KiB of nametable
+    ; RAM at $2000-$27FF is NOT zeroed at power-on (seen in cynes: half the screen showed
+    ; tiles once real tiles existed; real hardware unverified). Tile 0 is blank in our art.
+    lda #$20
+    sta PPUADDR
+    lda #$00
+    sta PPUADDR         ; PPU address = $2000
+    tax                 ; X = 0 (256 writes per page)
+    ldy #8              ; 8 pages x 256 bytes = 2 KiB
+@nametable:
+    sta PPUDATA         ; A = 0; the address advances after every write
+    inx
+    bne @nametable
+    dey
+    bne @nametable
+
+    lda #$00
+    sta PPUADDR         ; point the PPU address back at $0000, away from video memory,
+    sta PPUADDR         ; before rendering starts (a common idiom; need unverified)
 
     lda #0
     sta PPUSCROLL       ; scroll X = 0
@@ -83,10 +110,16 @@ nmi:
 irq:
     rti
 
+.segment "RODATA"
+.include "palette.inc"
+
 .segment "VECTORS"
     .word nmi           ; $FFFA: NMI (vertical blank)
     .word reset         ; $FFFC: reset (power on / reset button)
     .word irq           ; $FFFE: IRQ/BRK
 
 .segment "CHARS"
-    .res $2000, $00     ; 8 KiB of blank tiles; real art arrives in slice 2
+    ; The PPU sees 8 KiB of tiles as two 4 KiB pattern tables (ADR 0008): the first holds
+    ; background tiles, the second sprite tiles. Each file is padded to 4096 bytes.
+    .incbin "bg.chr"
+    .incbin "sprites.chr"
