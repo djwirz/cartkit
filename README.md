@@ -6,7 +6,7 @@ A from-scratch dev loop for the Nintendo Entertainment System: write 6502 assemb
 
 *Played by `make gif` in the headless `cynes` emulator, not in Mesen; colours may differ slightly from Mesen's palette.*
 
-**Status: finished as planned (slices 1-5): the first milestone, the dev loop, this GIF and a case study.** `make` builds a ROM that boots, draws a brick floor and one sprite, and moves the sprite with the d-pad; `make test` runs it headless and checks that it moves. Not a game. The spec and decisions are in [docs/](docs/spec.md); the first milestone is a ROM that boots, shows a background and one sprite, and moves it with the controller. It is not a game.
+**Status: finished as planned (slices 1-5): the first milestone, the dev loop, this GIF and a case study.** `make` builds a ROM that boots, draws a brick floor and one sprite, and moves the sprite with the d-pad; `make test` runs it headless and checks that it moves. Not a game. The spec and decisions are in [docs/](docs/spec.md).
 
 ```
 make          # build build/cartkit.nes
@@ -19,11 +19,22 @@ make clean
 
 How the loop works, how to set up Mesen on a Mac, and what was slow or wrong along the way: [docs/dev-loop.md](docs/dev-loop.md). What was built, how it was tested, and what went wrong: [docs/case-study.md](docs/case-study.md).
 
+## Getting started
+You need cc65 (provides `ca65` and `ld65`), make and [uv](https://docs.astral.sh/uv/). The Python tools and tests use Python 3.12 (`requires-python` is `>=3.12,<3.13`; uv fetches it).
+
+```
+uv sync          # Python tools and test dependencies
+make             # build build/cartkit.nes
+make test        # build, lint, and run the tests headless (no emulator window)
+```
+
+`make test` is what CI runs, on Ubuntu with cc65 from apt. To see the ROM yourself you need Mesen 2 (MesenCE) and `make run`; that has only been set up on one Intel Mac (macOS), and the setup is in [docs/dev-loop.md](docs/dev-loop.md). Apple Silicon, Windows and real hardware have not been tried. No ROM binary is committed; the built ROM is a CI artifact.
+
 ## Plan in one paragraph
 ca65 assembly linked by ld65 (cc65 suite), NROM mapper, a Makefile, Python tools for turning PNGs into tiles, Mesen 2 to develop with, and the `cynes` Python emulator for headless tests in CI. See the [spec](docs/spec.md) and the [decisions](docs/adr/).
 
 ## What this is and isn't
-It is a learning and tooling project: a working edit-build-run loop, a tested asset pipeline and a ROM small enough to read in an evening. It is not a game, has no sound, no scrolling and no real-hardware support, and it says nothing about cloud, web or data work. Section 10 of the spec says what it does and does not show.
+It is a learning and tooling project: a working edit-build-run loop, a tested asset pipeline and a ROM small enough to read in an evening. It is not a game, has no sound, no scrolling and no real-hardware support (it has only been run in emulators), uses no commercial ROMs or Nintendo assets, and it says nothing about cloud, web or data work. Section 10 of the spec says what it does and does not show.
 
 ## Requirements
 cc65 (tested with 2.18), make, [uv](https://docs.astral.sh/uv/), and [Mesen 2 as MesenCE](https://github.com/nesdev-org/MesenCE/releases) (the maintained fork; tested with 2.2.1) to run the ROM by hand. On macOS, Mesen needs SDL2; see spec open question 1 for a Homebrew gotcha.
