@@ -22,7 +22,7 @@ It is a curiosity-and-craft project. It ranks after the postings-driven work in 
 - Must have: `make` builds the ROM; `make run` builds and opens it in Mesen 2; `make test` runs the checks; CI builds the ROM and runs the headless test on every pull request.
 - Must have: a Python tool that turns PNGs into NES tile data and palettes, so art is edited as images.
 - Nice to have: `make watch` rebuilds on save; debug symbols so Mesen shows labels; a short "how the dev loop works" doc.
-- Non-goals (on purpose): a game, music or sound, scrolling, sprite animation, mappers beyond NROM, a C layer, real-hardware (flash cart) support, a release or publishing pipeline.
+- Non-goals (on purpose): a game, music or sound, scrolling, sprite animation, mappers beyond NROM, a C layer, real-hardware (flash cart) support, a release or publishing pipeline for the ROM.
 
 ## Success metric
 - An edit-to-running-ROM loop of a few seconds in Mesen 2 on this machine (measured and reported in words in the first slice; no promised number).
@@ -33,7 +33,7 @@ It is a curiosity-and-craft project. It ranks after the postings-driven work in 
 - Time: a weekend of focused work for the first milestone is the honest estimate; 6502 is a real learning curve, so a second weekend is likely.
 - Budget: nothing. Free tools only; no cloud account; no paid service.
 - Data and privacy: none. Art is made for the project (or public-domain); no commercial ROMs or Nintendo assets in the repo.
-- Hosting: none. Not deployed; the artifact is the ROM built in CI.
+- Hosting: the ROM is not deployed; the artifact is the ROM built in CI. The plain-language page in `docs/site/` is on GitHub Pages.
 - Platform: development on this Mac (Intel, macOS), CI on Ubuntu.
 
 ## Quality plan
@@ -42,7 +42,7 @@ It is a curiosity-and-craft project. It ranks after the postings-driven work in 
 - Observability: not applicable to a ROM. The nearest thing is Mesen's debugger and the symbol file from the linker, documented, not automated.
 - Accessibility and performance targets: the main loop must finish its work inside the vertical blank each frame (a cycle budget, checked by eye in Mesen's profiler or event viewer; headless checks cannot see it).
 - Security basics: no secrets; gitleaks in CI; third-party tools pinned in `pyproject.toml` and `uv.lock`; Mesen downloaded from its official release page by hand, never executed in CI.
-- CI/CD: on every PR, build the ROM with cc65, run ruff and pytest (including the headless run). Nothing deploys. The ROM is uploaded as a build artifact.
+- CI/CD: on every PR, build the ROM with cc65, run ruff and pytest (including the headless run). The ROM is never deployed; a push to `main` that changes the page in `docs/site/` publishes it to GitHub Pages. The ROM is uploaded as a build artifact.
 
 ## Depth target
 Current rung: 0 (planning only) · Target rung: 3 (engineered: tests and CI, at least one ADR). "Deployed" and "observability" have no meaning for a ROM; the README says so and does not pretend otherwise.

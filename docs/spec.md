@@ -12,7 +12,7 @@ Dan wants to make a Nintendo ROM. The first thing a game needs is not a game but
 
 ## 2. Non-goals
 
-A game; sound; scrolling; animation; mappers beyond NROM ([ADR 0003](adr/0003-nrom-mapper.md)); C code ([ADR 0002](adr/0002-ca65-assembly-only.md)); flash-cart or real-hardware support; a release pipeline; any commercial ROM or Nintendo asset.
+A game; sound; scrolling; animation; mappers beyond NROM ([ADR 0003](adr/0003-nrom-mapper.md)); C code ([ADR 0002](adr/0002-ca65-assembly-only.md)); flash-cart or real-hardware support; a release pipeline for the ROM (the one thing published is the plain-language page in `docs/site/`, to GitHub Pages); any commercial ROM or Nintendo asset.
 
 ## 3. Appetite
 
