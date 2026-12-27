@@ -56,7 +56,7 @@ The background is a grid of 32x30 tiles of 8x8 pixels, held in the PPU's *nameta
 
 ## 5. The route
 
-The route is a list in the ROM of straight legs and turns, written for this hole; there is no path finding. It is the same every cycle. Where the mower crosses something that is not grass (a bunker, the pond), the map in ROM says so and no tile changes; the mower goes round trees and water.
+The route is a list in the ROM of straight legs and turns; there is no path finding while running. It is generated at build time from the drawing of the hole, `roms/mow/assets/course.txt` ([ADR 0013](adr/0013-course-as-text.md)), and is the same every cycle. Lanes go up and down, each only as far as its grass, and turn in the rough. Only grass tiles change. Sand, water and trees sit clear of the lanes; the build fails if the mower would drive over one. The flag is a sprite, so the grass under it is mowed.
 
 ## 6. Testing
 
@@ -68,7 +68,7 @@ The route is a list in the ROM of straight legs and turns, written for this hole
 
 1. **A mower that drives itself and stripes a plain fairway** (built). The second ROM in the build (ADR 0011), `make run ROM=mow`, placeholder person, straight lanes over a rectangle, the tile queue and its ADR. It stops when the fairway is done.
 2. **The calm loop** (built). Hold, grow back, start again; the speed byte; the more-than-one-cycle test. A whole cycle is about seven minutes. The speed byte sets one clock for driving, holding and growing.
-3. **The golf hole.** Tee, green, flag, bunkers, pond, trees; the route around them.
+3. **The golf hole** (built). Tee, green, flag, bunkers, pond, trees; the route around them. The mower moves every 10th frame so that a mow of this hole still takes about five minutes.
 4. **Patterns.** Checkerboard and diagonal, taking turns with straight stripes.
 5. **The installation finish.** Person and mower animation and turns, how to leave it running on a Mac (checked), README and GIF.
 

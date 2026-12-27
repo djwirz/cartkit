@@ -1,4 +1,4 @@
-; mow: a person with a mower drives up and down a plain fairway with nobody at the
+; mow: a person with a mower drives up and down a golf hole with nobody at the
 ; controls, leaving light and dark stripes and then leaving the screen. The stripes hold
 ; for a while, the grass grows back a few tiles at a time, and it starts again, forever.
 ; docs/mow-spec.md.
@@ -35,41 +35,38 @@ APU_FRAME = $4017
 PPUCTRL_RUN  = %10001000    ; NMI on; sprites from pattern table 1; background from 0
 PPUMASK_SHOW = %00011110    ; show background and sprites, including the leftmost 8 px
 
-; Background tiles (roms/mow/assets/background.png). Tile 0 is the plain rough.
-T_UNCUT = 1
-T_LIGHT = 2                 ; left behind when driving up the screen
-T_DARK  = 3                 ; left behind when driving down
-T_TUFT  = 4                 ; a tuft in the rough
+; The hole itself is drawn in roms/mow/assets/course.txt and turned into course.inc by
+; tools/mkcourse.py (ADR 0013): the tile map, the palette areas, the route, the flag.
+; Tile numbers 1-5 are uncut grass (a full tile and four rounded corners). The same
+; shapes follow twice more, cut light and cut dark, so cutting a tile adds 5 or 10.
+UNCUT_FIRST = 1
+UNCUT_END   = 6             ; one past the last tile that can be mowed
+TONE_LIGHT  = 5             ; left behind when driving up the screen
+TONE_DARK   = 10            ; left behind when driving down
 
-; The fairway, in tiles: 24 wide (12 lanes of 2) and 24 high.
-FAIR_LEFT = 4
-FAIR_TOP  = 3
-FAIR_SIZE = 24
+ROWS = 30                   ; rows of tiles on the screen
+FLAG_TILE = 7               ; the flag's two sprites: tiles 7 and 8
 
 ; The mower's position is the centre of its deck, in pixels.
-START_X = 40                ; middle of the first lane: (4 + 1) * 8
 START_Y = 255               ; off the bottom of the screen: the mower drives in and out
 
 ; Frames per tick. Everything moves on this one clock: a tick drives the mower one pixel,
-; counts down the hold, or grows one tile back. 7 makes a full mow take about five minutes
+; counts down the hold, or half grows a tile back. 10 makes a full mow take about five minutes
 ; at about 60 frames a second. It lives in RAM (`pace`) so that tests can speed it up.
-PACE = 7
+PACE = 10
 
 ; Legs of the route: a direction and a length in pixels.
 END   = 0
 UP    = 1
 DOWN  = 2
 RIGHT = 3
-LANE_LENGTH = 208           ; from y = 224 to y = 16, clear of the fairway at both ends
-ENTRY_LENGTH = 239          ; from off screen (y = 255) to y = 16, and back again
-LANE_WIDTH  = 16
 
 ; What the ROM is doing (`state`).
 MOWING  = 0
 HOLDING = 1                 ; the finished stripes are left to be looked at
 GROWING = 2                 ; the grass comes back
 
-HOLD_TICKS = 255            ; about half a minute
+HOLD_TICKS = 180            ; about half a minute
 
 ; The regrowth order comes from a 10-bit linear feedback shift register (LFSR): shift
 ; right, and if a 1 fell out, flip the bits in this mask. Starting from 1 it passes
@@ -99,6 +96,9 @@ lfsr_lo:     .res 1         ; regrowth sequence
 lfsr_hi:     .res 1
 tile_hi:     .res 1         ; video memory address being built
 tile_lo:     .res 1
+pointer:     .res 2         ; an address in the course map
+tone:        .res 1         ; TONE_LIGHT or TONE_DARK, for the row being cut
+grow_beat:   .res 1         ; a tile grows back on every other tick
 
 .segment "OAM"
 oam:   .res 256             ; shadow sprite table at $0200
@@ -155,23 +155,26 @@ reset:
     cpx #32
     bne @palette
 
-    ; Clear both nametables and their attribute bytes (2 KiB at $2000): all rough,
-    ; all background palette 0.
+    ; Copy the hole into the first nametable: 960 tile numbers then the 64 attribute
+    ; bytes, 4 pages from $2000. The other nametable is never shown (no scrolling).
+    lda #<course_map
+    sta pointer
+    lda #>course_map
+    sta pointer+1
     lda #$20
     sta PPUADDR
     lda #$00
     sta PPUADDR
-    tax
-    ldy #8
-@nametable:
+    tay
+    ldx #4
+@copy:
+    lda (pointer),y
     sta PPUDATA
-    inx
-    bne @nametable
-    dey
-    bne @nametable
-
-    jsr draw_tufts
-    jsr draw_fairway
+    iny
+    bne @copy
+    inc pointer+1
+    dex
+    bne @copy
 
     lda #$FF                ; park all 64 sprites off screen
     ldx #0
@@ -179,6 +182,23 @@ reset:
     sta oam,x
     inx
     bne @hide
+
+    ; The flag is two sprites in slots 6 and 7, after the mower's six, so that the
+    ; mower is drawn in front of it and the grass under it can still be mowed.
+    lda #FLAG_Y - 1
+    sta oam+24
+    lda #FLAG_Y + 7
+    sta oam+28
+    lda #FLAG_TILE
+    sta oam+25
+    lda #FLAG_TILE + 1
+    sta oam+29
+    lda #0
+    sta oam+26
+    sta oam+30
+    lda #FLAG_X
+    sta oam+27
+    sta oam+31
 
     jsr start_mow
     lda #PACE
@@ -296,10 +316,14 @@ hold:
 @done:
     rts
 
-; Grows back one fairway tile. Each LFSR value v names tile n = v - 1 of the screen, at
-; video address $2000 + n. Values that are not on the fairway are passed over. When the
-; sequence comes back round to 1, every tile has been visited and the next mow starts.
+; Grows back one tile of grass, on every other tick. Each LFSR value v names tile
+; n = v - 1 of the screen. Values that are not grass are passed over. When the sequence
+; comes back round to 1, every tile has been visited and the next mow starts.
 grow:
+    inc grow_beat
+    lda grow_beat
+    and #1
+    bne @done
 @next:
     lda lfsr_lo             ; 16-bit n = v - 1
     sec
@@ -320,40 +344,33 @@ grow:
     sta lfsr_lo
 @stepped:
 
-    lda tile_lo             ; column = n mod 32
-    and #31
-    cmp #FAIR_LEFT
-    bcc @skip
-    cmp #FAIR_LEFT + FAIR_SIZE
-    bcs @skip
-    lda tile_hi             ; rows: n from FAIR_TOP * 32 up to the fairway's end
-    bne @not_first_page
+    lda tile_hi             ; the screen has 960 tiles ($03C0): beyond that, skip
+    cmp #>960
+    bcc @on_screen
     lda tile_lo
-    cmp #FAIR_TOP * 32
-    bcc @skip
-    bcs @on_fairway
-@not_first_page:
-    cmp #>((FAIR_TOP + FAIR_SIZE) * 32)
-    bcc @on_fairway
-    lda tile_lo
-    cmp #<((FAIR_TOP + FAIR_SIZE) * 32)
+    cmp #<960
     bcs @skip
-
-@on_fairway:
+@on_screen:
     lda tile_hi
     ora #$20                ; $2000 + n
     sta tile_hi
-    ldy #T_UNCUT
+    jsr map_tile
+    cmp #UNCUT_FIRST
+    bcc @skip
+    cmp #UNCUT_END
+    bcs @skip
+    tay                     ; the map's own tile: uncut, with its corner shape
     jsr queue_tile
     lda #1
     sta queue_ready
     jsr @finished_sequence
+@done:
     rts
 @skip:
     jsr @finished_sequence
     lda state
     cmp #GROWING
-    beq @next               ; keep looking; a tick grows one tile
+    beq @next               ; keep looking; one tile grows at a time
     rts
 
 @finished_sequence:
@@ -366,17 +383,16 @@ grow:
 @more:
     rts
 
-; Queues the 2 tiles of the lane at the tile row holding mower_y, if that row is on the
-; fairway. A tile at (row, column) is at video address $2000 + row * 32 + column.
+; Cuts the 2 tiles of the lane at the tile row holding mower_y. Only grass changes: the
+; rough and everything else is left alone. A tile at (row, column) is number
+; row * 32 + column, at video address $2000 + that number.
 cut_row:
     lda mower_y
     lsr a
     lsr a
     lsr a                   ; A = row
-    cmp #FAIR_TOP
-    bcc @done
-    cmp #FAIR_TOP + FAIR_SIZE
-    bcs @done
+    cmp #ROWS
+    bcs @done               ; below the screen
 
     ; 16-bit row * 32: the top three bits of the row go in the high byte.
     pha
@@ -401,18 +417,50 @@ cut_row:
     ora tile_lo             ; the low five bits of tile_lo are zero
     sta tile_lo
 
-    ldy #T_LIGHT
+    ldy #TONE_LIGHT
     lda heading
     cmp #UP
-    beq @queue
-    ldy #T_DARK
-@queue:
-    jsr queue_tile
+    beq @tone
+    ldy #TONE_DARK
+@tone:
+    sty tone
+    jsr cut_tile
     inc tile_lo             ; the tile to the right (never crosses a row)
-    jsr queue_tile
+    jsr cut_tile
+    lda queue_len
+    beq @done               ; nothing to write: the NMI must not see an empty queue
     lda #1
     sta queue_ready         ; last, so the NMI never sees half a queue
 @done:
+    rts
+
+; If the tile at tile_hi:tile_lo is grass, queues its cut version.
+cut_tile:
+    jsr map_tile
+    cmp #UNCUT_FIRST
+    bcc @done
+    cmp #UNCUT_END
+    bcs @done
+    clc
+    adc tone
+    tay
+    jsr queue_tile
+@done:
+    rts
+
+; Returns in A what the course map holds for the screen tile at video address
+; tile_hi:tile_lo ($2000-$23BF).
+map_tile:
+    lda tile_lo
+    clc
+    adc #<course_map
+    sta pointer
+    lda tile_hi
+    and #$03                ; drop the $20: 0-3 (AND leaves the carry alone)
+    adc #>course_map
+    sta pointer+1
+    ldy #0
+    lda (pointer),y         ; indirect: read the byte that `pointer` points at
     rts
 
 ; Adds tile Y at address tile_hi:tile_lo to the queue. Drops it if the queue is full.
@@ -536,75 +584,8 @@ nmi:
 irq:
     rti
 
-; Fills the fairway rectangle with uncut grass. Rendering must be off.
-draw_fairway:
-    ; $2000 + FAIR_TOP * 32 + FAIR_LEFT
-    lda #$20
-    sta tile_hi
-    lda #FAIR_TOP * 32 + FAIR_LEFT
-    sta tile_lo
-    ldy #FAIR_SIZE          ; rows
-@row:
-    lda tile_hi
-    sta PPUADDR
-    lda tile_lo
-    sta PPUADDR
-    lda #T_UNCUT
-    ldx #FAIR_SIZE          ; columns
-@column:
-    sta PPUDATA
-    dex
-    bne @column
-    lda tile_lo
-    clc
-    adc #32                 ; one row down
-    sta tile_lo
-    bcc @same_page
-    inc tile_hi
-@same_page:
-    dey
-    bne @row
-    rts
-
-; Scatters tufts over the rough: every 23rd tile of the first 960. Rendering must be
-; off. (The fairway is drawn over the ones that land on it.)
-draw_tufts:
-    lda #$20
-    sta tile_hi
-    lda #5
-    sta tile_lo
-    ldy #41                 ; 41 tufts * 23 tiles stays within the 960
-@tuft:
-    lda tile_hi
-    sta PPUADDR
-    lda tile_lo
-    sta PPUADDR
-    lda #T_TUFT
-    sta PPUDATA
-    lda tile_lo
-    clc
-    adc #23
-    sta tile_lo
-    bcc @same_page
-    inc tile_hi
-@same_page:
-    dey
-    bne @tuft
-    rts
-
 .segment "RODATA"
-; The route (mow-spec section 5): 12 lanes, up and down in turn, with a 16-pixel move to
-; the right between them. The first lane starts and the last one ends off screen.
-route:
-    .byte UP, ENTRY_LENGTH,  RIGHT, LANE_WIDTH
-    .byte DOWN, LANE_LENGTH, RIGHT, LANE_WIDTH
-.repeat 4
-    .byte UP, LANE_LENGTH,   RIGHT, LANE_WIDTH
-    .byte DOWN, LANE_LENGTH, RIGHT, LANE_WIDTH
-.endrepeat
-    .byte UP, LANE_LENGTH,   RIGHT, LANE_WIDTH
-    .byte DOWN, ENTRY_LENGTH
-    .byte END
+.include "course.inc"
 
 ; Per sprite: offsets from the deck centre. The Y values are one less than where the
 ; sprite appears. 256 - n is how to write "minus n" in a byte.
