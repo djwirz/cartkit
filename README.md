@@ -9,7 +9,7 @@ A from-scratch dev loop for the Nintendo Entertainment System: write 6502 assemb
 **Status: finished as planned (slices 1-5): the first milestone, the dev loop, this GIF and a case study.** `make` builds a ROM that boots, draws a brick floor and one sprite, and moves the sprite with the d-pad; `make test` runs it headless and checks that it moves. Not a game. The spec and decisions are in [docs/](docs/spec.md).
 
 ```
-make          # build build/cartkit.nes
+make          # build both ROMs: build/cartkit.nes and build/mow.nes
 make run      # build, then open the ROM in Mesen (set MESEN, see docs/dev-loop.md)
 make watch    # rebuild and reopen in Mesen whenever a source or asset file changes
 make gif      # re-record docs/ship.gif from the ROM (after changing the ROM)
@@ -19,6 +19,16 @@ make clean
 
 How the loop works, how to set up Mesen on a Mac, and what was slow or wrong along the way: [docs/dev-loop.md](docs/dev-loop.md). What was built, how it was tested, and what went wrong: [docs/case-study.md](docs/case-study.md).
 
+## The second ROM: a golf course that mows itself
+`mow` is being built as something to leave running and watch: a small person with a mower drives themself and lays down mowing stripes. So far they stripe a plain fairway and park; the golf hole, the endless loop and more patterns are still to come ([spec](docs/mow-spec.md)).
+
+```
+make run ROM=mow     # build, then open build/mow.nes in Mesen
+make watch ROM=mow
+```
+
+A full mow takes about five minutes, and the controller does nothing.
+
 ## In plain language
 [`docs/site/`](docs/site/) is a [small website](https://djwirz.github.io/cartkit/) for people who do not program: what this is, the recording, and two pages of research (checked 2026-12-18) on [ways to draw the art](https://djwirz.github.io/cartkit/art.html) and [ways to put it on a real cartridge](https://djwirz.github.io/cartkit/cartridge.html). None of the cartridge options has been tried.
 
@@ -27,7 +37,7 @@ You need cc65 (provides `ca65` and `ld65`), make and [uv](https://docs.astral.sh
 
 ```
 uv sync          # Python tools and test dependencies
-make             # build build/cartkit.nes
+make             # build both ROMs
 make test        # build, lint, and run the tests headless (no emulator window)
 ```
 

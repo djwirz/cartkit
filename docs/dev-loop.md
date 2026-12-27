@@ -16,9 +16,9 @@ edit src/*.s, assets/*.png, assets/palettes.toml
 
 | Command | What it does |
 |---|---|
-| `make` | Builds `build/cartkit.nes` and `build/cartkit.dbg`. |
+| `make` | Builds both ROMs and their symbol files: `build/cartkit.nes`, `build/mow.nes` ([ADR 0011](adr/0011-two-roms-one-repo.md)). |
 | `make run` | Builds, then opens the ROM in a fresh Mesen, replacing the one `make run` started before. |
-| `make watch` | Runs `make run` whenever something under `src`, `cfg`, `assets` or `tools` changes. A build error is printed and the running Mesen is left alone until the next good save. |
+| `make watch` | Runs `make run` whenever something under `src`, `cfg`, `assets`, `tools` or `roms` changes. `ROM=mow` picks the second ROM, here and for `make run`. A build error is printed and the running Mesen is left alone until the next good save. |
 | `make test` | Builds, then ruff and pytest (tool tests, ROM file checks, headless runs of the ROM, symbol checks). This is what CI runs. |
 | `make clean` | Removes `build/`. |
 

@@ -27,4 +27,4 @@ Second ROM, `mow` (a self-driving golf course mower): `docs/mow-spec.md` (slices
 - Target depth: tests and CI, ADRs. "Deployed" and "observability" don't apply to a ROM; don't fake them.
 
 ## Commands
-`make` builds the ROM (and `build/cartkit.dbg` symbols); `make run` opens it in Mesen (`MESEN` in the environment or untracked `local.mk`); `make watch` rebuilds and reopens on change; `make test` builds, then runs ruff and pytest; `make gif` (re-record `docs/ship.gif` in `cynes`; regenerate after changing the ROM); `make clean`. See `docs/dev-loop.md`.
+`make` builds both ROMs (and their `.dbg` symbols); `make run` opens `cartkit` in Mesen, `make run ROM=mow` the second ROM (`MESEN` in the environment or untracked `local.mk`); `make watch` rebuilds and reopens on change; `make test` builds, then runs ruff and pytest; `make gif` (re-record `docs/ship.gif` in `cynes`; regenerate after changing the ROM); `make clean`. See `docs/dev-loop.md`.

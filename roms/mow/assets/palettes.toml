@@ -1,0 +1,13 @@
+# Palettes for the mow ROM (format: ADR 0008). Colour numbers are NES master palette
+# entries; the names are descriptive only.
+
+# Background colour 0 is the rough (shared by all four palettes), 1 the light stripe,
+# 2 the dark stripe, 3 spare for now (the hole's features use it later).
+background = [
+    [0x09, 0x2A, 0x1A, 0x29],
+]
+
+sprite = [
+    [0x09, 0x16, 0x0F, 0x10],  # mower: red body, black, grey (slot 0 is transparent)
+    [0x09, 0x30, 0x12, 0x0F],  # person: white hat, blue shirt, black
+]
