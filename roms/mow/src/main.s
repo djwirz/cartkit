@@ -1,5 +1,7 @@
-; mow, slice 1: a person with a mower drives up and down a plain fairway with nobody at
-; the controls, leaving light and dark stripes, then parks. docs/mow-spec.md.
+; mow: a person with a mower drives up and down a plain fairway with nobody at the
+; controls, leaving light and dark stripes and then leaving the screen. The stripes hold
+; for a while, the grass grows back a few tiles at a time, and it starts again, forever.
+; docs/mow-spec.md.
 ;
 ; The frame loop is the one from ADR 0009: the NMI handler (fired by the PPU when
 ; vertical blank starts) does the PPU work, the main loop does the thinking. New here is
@@ -46,10 +48,11 @@ FAIR_SIZE = 24
 
 ; The mower's position is the centre of its deck, in pixels.
 START_X = 40                ; middle of the first lane: (4 + 1) * 8
-START_Y = 224               ; just below the fairway
+START_Y = 255               ; off the bottom of the screen: the mower drives in and out
 
-; Frames per pixel of travel. 7 makes a full mow take about five minutes at about 60
-; frames a second. It lives in RAM (`pace`) so that tests can speed it up.
+; Frames per tick. Everything moves on this one clock: a tick drives the mower one pixel,
+; counts down the hold, or grows one tile back. 7 makes a full mow take about five minutes
+; at about 60 frames a second. It lives in RAM (`pace`) so that tests can speed it up.
 PACE = 7
 
 ; Legs of the route: a direction and a length in pixels.
@@ -58,7 +61,21 @@ UP    = 1
 DOWN  = 2
 RIGHT = 3
 LANE_LENGTH = 208           ; from y = 224 to y = 16, clear of the fairway at both ends
+ENTRY_LENGTH = 239          ; from off screen (y = 255) to y = 16, and back again
 LANE_WIDTH  = 16
+
+; What the ROM is doing (`state`).
+MOWING  = 0
+HOLDING = 1                 ; the finished stripes are left to be looked at
+GROWING = 2                 ; the grass comes back
+
+HOLD_TICKS = 255            ; about half a minute
+
+; The regrowth order comes from a 10-bit linear feedback shift register (LFSR): shift
+; right, and if a 1 fell out, flip the bits in this mask. Starting from 1 it passes
+; through every number 1-1023 exactly once, in a scattered order, then returns to 1.
+LFSR_MASK_HI = $02          ; the mask is $240 (bits 9 and 6)
+LFSR_MASK_LO = $40
 
 FLIP_V = %10000000          ; sprite attribute bit 7: draw upside down
 
@@ -76,7 +93,10 @@ mower_y:     .res 1
 heading:     .res 1         ; UP or DOWN: which way the sprites face and the stripe tone
 leg:         .res 1         ; offset of the current leg in `route`
 leg_left:    .res 1         ; pixels left in this leg
-finished:    .res 1         ; 1 once the route is done
+state:       .res 1         ; MOWING, HOLDING or GROWING
+hold_left:   .res 1         ; ticks of the hold still to go
+lfsr_lo:     .res 1         ; regrowth sequence
+lfsr_hi:     .res 1
 tile_hi:     .res 1         ; video memory address being built
 tile_lo:     .res 1
 
@@ -160,14 +180,7 @@ reset:
     inx
     bne @hide
 
-    lda #START_X
-    sta mower_x
-    lda #START_Y
-    sta mower_y
-    lda #UP
-    sta heading
-    lda route+1
-    sta leg_left            ; leg 0; `leg` is already 0
+    jsr start_mow
     lda #PACE
     sta pace
     sta tick
@@ -198,16 +211,36 @@ main_loop:
     jsr place_sprites
     jmp main_loop
 
-; Moves the mower one pixel every `pace` frames along the route, and queues the two
-; tiles it has just reached.
+; Puts every value a mow uses back to its starting point. Called at boot and again each
+; time the grass has grown back, so that every cycle is the same.
+start_mow:
+    lda #START_X
+    sta mower_x
+    lda #START_Y
+    sta mower_y
+    lda #UP
+    sta heading
+    lda #0
+    sta leg
+    lda route+1
+    sta leg_left
+    lda #MOWING
+    sta state
+    rts
+
+; One tick every `pace` frames: drive, hold or grow, depending on `state`.
 drive:
-    lda finished
-    bne @done
     dec tick
     bne @done
     lda pace
     sta tick
+    lda state
+    cmp #HOLDING
+    beq hold
+    cmp #GROWING
+    beq grow
 
+    ; Mowing: move one pixel along the route, and queue any tiles just reached.
     ldx leg
     lda route,x             ; this leg's direction
     cmp #RIGHT
@@ -245,8 +278,92 @@ drive:
 @done:
     rts
 @finish:
+    lda #HOLDING
+    sta state
+    lda #HOLD_TICKS
+    sta hold_left
+    rts
+
+hold:
+    dec hold_left
+    bne @done
+    lda #GROWING
+    sta state
     lda #1
-    sta finished
+    sta lfsr_lo             ; start the regrowth sequence
+    lda #0
+    sta lfsr_hi
+@done:
+    rts
+
+; Grows back one fairway tile. Each LFSR value v names tile n = v - 1 of the screen, at
+; video address $2000 + n. Values that are not on the fairway are passed over. When the
+; sequence comes back round to 1, every tile has been visited and the next mow starts.
+grow:
+@next:
+    lda lfsr_lo             ; 16-bit n = v - 1
+    sec
+    sbc #1
+    sta tile_lo
+    lda lfsr_hi
+    sbc #0
+    sta tile_hi
+
+    lsr lfsr_hi             ; step the LFSR: shift the 10 bits right
+    ror lfsr_lo             ; the bit that falls out lands in the carry flag
+    bcc @stepped
+    lda lfsr_hi
+    eor #LFSR_MASK_HI
+    sta lfsr_hi
+    lda lfsr_lo
+    eor #LFSR_MASK_LO
+    sta lfsr_lo
+@stepped:
+
+    lda tile_lo             ; column = n mod 32
+    and #31
+    cmp #FAIR_LEFT
+    bcc @skip
+    cmp #FAIR_LEFT + FAIR_SIZE
+    bcs @skip
+    lda tile_hi             ; rows: n from FAIR_TOP * 32 up to the fairway's end
+    bne @not_first_page
+    lda tile_lo
+    cmp #FAIR_TOP * 32
+    bcc @skip
+    bcs @on_fairway
+@not_first_page:
+    cmp #>((FAIR_TOP + FAIR_SIZE) * 32)
+    bcc @on_fairway
+    lda tile_lo
+    cmp #<((FAIR_TOP + FAIR_SIZE) * 32)
+    bcs @skip
+
+@on_fairway:
+    lda tile_hi
+    ora #$20                ; $2000 + n
+    sta tile_hi
+    ldy #T_UNCUT
+    jsr queue_tile
+    lda #1
+    sta queue_ready
+    jsr @finished_sequence
+    rts
+@skip:
+    jsr @finished_sequence
+    lda state
+    cmp #GROWING
+    beq @next               ; keep looking; a tick grows one tile
+    rts
+
+@finished_sequence:
+    lda lfsr_hi
+    bne @more
+    lda lfsr_lo
+    cmp #1
+    bne @more
+    jsr start_mow
+@more:
     rts
 
 ; Queues the 2 tiles of the lane at the tile row holding mower_y, if that row is on the
@@ -332,7 +449,7 @@ place_sprites:
     lda mower_y
     clc
     adc sprite_up,y
-    sta oam,x               ; Y byte (the PPU draws one line lower)
+    jsr store_y
     lda sprite_palette,y
     sta oam+2,x
     jmp @rest
@@ -340,7 +457,7 @@ place_sprites:
     lda mower_y
     clc
     adc sprite_down,y
-    sta oam,x
+    jsr store_y
     lda sprite_palette,y
     ora #FLIP_V
     sta oam+2,x
@@ -360,6 +477,19 @@ place_sprites:
     iny
     cpy #6
     bne @next
+    rts
+
+; Stores A as the Y byte of the sprite at oam+X (the PPU draws it one line lower, and
+; not at all from $EF up). Near the bottom edge the addition can pass 255 and come out as
+; a small number, which would draw the sprite at the top: hide it instead.
+store_y:
+    sta oam,x
+    bmi @done               ; 128 or more: did not wrap
+    lda mower_y
+    bpl @done               ; the mower is in the top half: a small number is right
+    lda #$FF
+    sta oam,x
+@done:
     rts
 
 nmi:
@@ -464,14 +594,16 @@ draw_tufts:
 
 .segment "RODATA"
 ; The route (mow-spec section 5): 12 lanes, up and down in turn, with a 16-pixel move to
-; the right between them.
+; the right between them. The first lane starts and the last one ends off screen.
 route:
-.repeat 5
+    .byte UP, ENTRY_LENGTH,  RIGHT, LANE_WIDTH
+    .byte DOWN, LANE_LENGTH, RIGHT, LANE_WIDTH
+.repeat 4
     .byte UP, LANE_LENGTH,   RIGHT, LANE_WIDTH
     .byte DOWN, LANE_LENGTH, RIGHT, LANE_WIDTH
 .endrepeat
     .byte UP, LANE_LENGTH,   RIGHT, LANE_WIDTH
-    .byte DOWN, LANE_LENGTH
+    .byte DOWN, ENTRY_LENGTH
     .byte END
 
 ; Per sprite: offsets from the deck centre. The Y values are one less than where the

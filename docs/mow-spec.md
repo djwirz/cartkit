@@ -67,7 +67,7 @@ The route is a list in the ROM of straight legs and turns, written for this hole
 ## 7. Slices (one PR each, after this one)
 
 1. **A mower that drives itself and stripes a plain fairway** (built). The second ROM in the build (ADR 0011), `make run ROM=mow`, placeholder person, straight lanes over a rectangle, the tile queue and its ADR. It stops when the fairway is done.
-2. **The calm loop.** Hold, grow back, start again; the speed byte; the more-than-one-cycle test.
+2. **The calm loop** (built). Hold, grow back, start again; the speed byte; the more-than-one-cycle test. A whole cycle is about seven minutes. The speed byte sets one clock for driving, holding and growing.
 3. **The golf hole.** Tee, green, flag, bunkers, pond, trees; the route around them.
 4. **Patterns.** Checkerboard and diagonal, taking turns with straight stripes.
 5. **The installation finish.** Person and mower animation and turns, how to leave it running on a Mac (checked), README and GIF.
