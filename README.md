@@ -19,6 +19,9 @@ make clean
 
 How the loop works, how to set up Mesen on a Mac, and what was slow or wrong along the way: [docs/dev-loop.md](docs/dev-loop.md). What was built, how it was tested, and what went wrong: [docs/case-study.md](docs/case-study.md).
 
+## In plain language
+[`docs/site/`](docs/site/) is a small website for people who do not program: what this is, the recording, and two pages of research (checked 2026-12-18) on [ways to draw the art](docs/site/art.html) and [ways to put it on a real cartridge](docs/site/cartridge.html). None of the cartridge options has been tried. GitHub shows these as HTML source; to read them as pages, clone the repo and open `docs/site/index.html` in a browser.
+
 ## Getting started
 You need cc65 (provides `ca65` and `ld65`), make and [uv](https://docs.astral.sh/uv/). The Python tools and tests use Python 3.12 (`requires-python` is `>=3.12,<3.13`; uv fetches it).
 
