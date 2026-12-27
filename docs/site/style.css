@@ -50,3 +50,26 @@ footer{margin-top:48px;font-size:.9rem;padding-bottom:20px}
 body{padding-bottom:80px}
 html{scroll-padding-bottom:80px}
 @media (max-width:460px){dl.facts{grid-template-columns:1fr;gap:0}dl.facts dd{margin-bottom:8px}}
+
+/* Two versions of the words and pictures: see theme.js. */
+.mower-only{display:none}
+[data-theme=mower] .mower-only{display:revert}
+[data-theme=mower] .ship-only{display:none}
+
+/* The mower version: the page is a lawn mowed in stripes, and the mower crosses
+   the bottom, leaving a light stripe behind it. */
+[data-theme=mower]{
+  --paper:#8fcd6c; --stripe:#83c261; --card:#f6fbef; --ink:#0b2108; --soft:#35502f;
+  --line:#0b2108; --link:#14532d;
+  /* the four greens of the ROM, as the recording shows them */
+  --rough:#083a00; --grass:#087c00; --light:#4cd020;
+  background:var(--paper);
+}
+[data-theme=mower] body,[data-theme=mower] .floor{background:repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
+[data-theme=mower] .card{box-shadow:6px 6px 0 rgba(11,33,8,.35)}
+[data-theme=mower] .floor::after{left:-32px;right:auto;bottom:8px;width:16px;height:32px;background:var(--light);box-shadow:0 8px 0 var(--rough),0 -8px 0 var(--rough);animation:trail 14s linear infinite}
+[data-theme=mower] .floor::before{top:auto;bottom:8px;width:48px;background:url(mower.png) no-repeat;background-size:48px 32px;z-index:1;animation:fly 14s linear infinite}
+[data-theme=mower] .floor{background:linear-gradient(var(--rough),var(--rough)) bottom/100% 48px no-repeat,repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
+[data-theme=mower] .floor::before{margin-left:-8px}
+@keyframes trail{from{width:16px}to{width:calc(100% + 48px)}}
+@media (prefers-reduced-motion:reduce){[data-theme=mower] .floor::before,[data-theme=mower] .floor::after{animation:none}[data-theme=mower] .floor::after{width:calc(75% + 48px)}}
