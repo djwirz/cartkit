@@ -9,6 +9,8 @@ import numpy as np
 import pytest
 from cynes import NES
 
+import mkcourse
+
 ROOT = Path(__file__).resolve().parent.parent
 MOW_ROM = ROOT / "build" / "mow.nes"
 
@@ -16,10 +18,10 @@ SYM_LINE = re.compile(
     r'^sym\s+.*?name="(?P<name>[^"]+)".*?val=(?P<val>0x[0-9A-Fa-f]+)', re.MULTILINE
 )
 
-# Screen rectangle of the fairway: tiles 4-27 across and 3-26 down.
-LEFT, TOP, SIZE, LANE = 32, 24, 192, 16
-LANES = SIZE // LANE
-SAMPLE_Y = 120  # mid fairway, away from where the mower parks
+COURSE = mkcourse.build(ROOT / "roms" / "mow" / "assets" / "course.txt")
+# Screen tiles (row, column) that hold grass, and so can be mowed.
+GRASS = [divmod(n, 32) for n, tile in enumerate(COURSE.tiles) if 1 <= tile < 6]
+FIRST_LANE = (COURSE.start_x - 8) // 8  # left tile column of the first lane
 QUEUE_MAX_BYTES = 16 * 3
 MOWING, HOLDING, GROWING = 0, 1, 2
 OFF_SCREEN_Y = 0xEF  # a sprite with this Y byte or more is not drawn
@@ -47,11 +49,22 @@ def position(nes: NES, symbols: dict[str, int]) -> tuple[int, int]:
     return nes[symbols["mower_x"]], nes[symbols["mower_y"]]
 
 
-def lane_colour(frame: np.ndarray, lane: int) -> set[tuple[int, ...]]:
-    """The colours in a small block in the middle of a lane."""
-    x = LEFT + lane * LANE + 4
-    block = frame[SAMPLE_Y : SAMPLE_Y + 8, x : x + 8]
-    return {tuple(int(v) for v in pixel) for pixel in block.reshape(-1, 3)}
+def tile(frame: np.ndarray, row: int, column: int) -> np.ndarray:
+    return frame[row * 8 : row * 8 + 8, column * 8 : column * 8 + 8]
+
+
+def changed(a: np.ndarray, b: np.ndarray) -> set[tuple[int, int]]:
+    """The screen tiles (row, column) that look different in two frames."""
+    return {
+        (row, column)
+        for row in range(30)
+        for column in range(32)
+        if not np.array_equal(tile(a, row, column), tile(b, row, column))
+    }
+
+
+def lane_of(column: int) -> int:
+    return (column - FIRST_LANE) // 2
 
 
 def sprite_ys(nes: NES, symbols: dict[str, int]) -> list[int]:
@@ -111,19 +124,31 @@ def test_the_grass_behind_the_mower_changes(symbols: dict[str, int]) -> None:
     nes[symbols["pace"]] = 1
     nes[symbols["tick"]] = 1
     before = nes.step().copy()
-    after = nes.step(frames=200)
-    assert lane_colour(after, 0) != lane_colour(before, 0)
-    assert lane_colour(after, 1) == lane_colour(before, 1), "not mowed yet"
+    while nes[symbols["mower_x"]] < COURSE.start_x + 16:  # until it is in the next lane
+        nes.step()
+    after = nes.step(frames=2)
+    first_lane = {(row, column) for row, column in GRASS if lane_of(column) == 0}
+    mower_free = {cell for cell in changed(before, after) if lane_of(cell[1]) != 1}
+    assert mower_free == first_lane
 
 
-def test_a_whole_mow_leaves_alternating_stripes(two_cycles: dict) -> None:
+def test_a_whole_mow_changes_every_grass_tile_and_nothing_else(two_cycles: dict) -> None:
+    assert changed(two_cycles["boot"], two_cycles["holds"][0]) == set(GRASS)
+
+
+def test_neighbouring_lanes_are_mowed_in_alternating_tones(two_cycles: dict) -> None:
     mowed = two_cycles["holds"][0]
-    colours = [lane_colour(mowed, lane) for lane in range(LANES)]
-    assert all(len(c) == 1 for c in colours), "a mowed lane is one flat tone"
-    assert colours[0] != colours[1]
-    assert colours == [colours[lane % 2] for lane in range(LANES)]
-    for lane in range(LANES):
-        assert colours[lane] != lane_colour(two_cycles["boot"], lane)
+    tones: dict[int, set[tuple[int, ...]]] = {}
+    for (row, column), number in zip(
+        (divmod(n, 32) for n in range(960)), COURSE.tiles, strict=True
+    ):
+        if number == 1 and not (row in (5, 6) and column == COURSE.flag_x // 8):
+            colours = {tuple(int(v) for v in p) for p in tile(mowed, row, column).reshape(-1, 3)}
+            tones.setdefault(lane_of(column), set()).update(colours)
+    assert all(len(colours) == 1 for colours in tones.values()), "one flat tone per lane"
+    lanes = sorted(tones)
+    assert tones[lanes[0]] != tones[lanes[1]]
+    assert [tones[n] for n in lanes] == [tones[lanes[n % 2]] for n in range(len(lanes))]
 
 
 def test_the_mower_is_off_screen_while_the_stripes_hold(two_cycles: dict) -> None:

@@ -20,7 +20,7 @@ MOW_DIR := roms/mow
 MOW     := $(BUILD)/mow
 MOW_ROM := $(BUILD)/mow.nes
 MOW_OBJ := $(MOW)/header.o $(MOW)/main.o
-MOW_GENERATED := $(MOW)/bg.chr $(MOW)/sprites.chr $(MOW)/palette.inc
+MOW_GENERATED := $(MOW)/bg.chr $(MOW)/sprites.chr $(MOW)/palette.inc $(MOW)/course.inc
 
 # Which ROM `make run` and `make watch` open: cartkit (the first) or mow.
 ROM ?= cartkit
@@ -69,6 +69,10 @@ $(MOW)/sprites.chr: $(MOW_DIR)/assets/sprites.png tools/png2chr.py | $(MOW)
 
 $(MOW)/palette.inc: $(MOW_DIR)/assets/palettes.toml tools/mkpalette.py | $(MOW)
 	uv run python tools/mkpalette.py $< -o $@
+
+# The golf hole: a text drawing -> tile map, palette areas and route (ADR 0013).
+$(MOW)/course.inc: $(MOW_DIR)/assets/course.txt tools/mkcourse.py | $(MOW)
+	uv run python tools/mkcourse.py $< -o $@
 
 $(MOW)/header.o: src/header.s | $(MOW)
 	$(CA65) -g --create-dep $(MOW)/header.d -o $@ $<
