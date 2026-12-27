@@ -1,0 +1,52 @@
+/* Layout idea: the page is the game's screen. Its sky behind everything, its bricks and ship along the bottom. */
+:root{
+  --paper:#4c9aec; --card:#f4f9ff; --ink:#0a132b; --soft:#3b4a68; --line:#0a132b;
+  --link:#0d3f8c; --warn:#7a3f00; --warnbg:#ffe7b3;
+  --display:"Pixelify Sans", "Trebuchet MS", sans-serif;
+  --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.6 var(--body);overflow-wrap:break-word}
+main,nav,footer{max-width:44rem;margin:0 auto;padding:0 20px}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px;padding-top:18px;font-size:.95rem}
+nav a[aria-current]{color:var(--ink);font-weight:700;text-decoration:none}
+a{color:var(--ink)}
+.card a{color:var(--link)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);line-height:1.15;text-wrap:balance;margin:0;font-variant-ligatures:none}
+h1{font-size:clamp(2rem,8vw,3.1rem);margin:28px 0 12px}
+h2{font-size:1.65rem;margin:44px 0 12px}
+h3{font-size:1.25rem;margin:0 0 6px}
+p{margin:0 0 14px}
+.lede{font-size:1.2rem}
+.meta{font-size:.95rem}
+.screen{margin:24px auto;max-width:540px;background:#1c1c22;border-radius:18px;padding:14px}
+.screen img{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px}
+.screen figcaption{color:#c9cbd6;font-size:.9rem;padding-top:10px}
+.cards{display:grid;gap:14px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:0;padding:16px 18px;box-shadow:6px 6px 0 rgba(10,19,43,.35)}
+.card p:last-child,.card dl:last-child,.card ul:last-child{margin-bottom:0}
+a.card{display:block;text-decoration:none;color:var(--ink);}
+a.card h3{color:var(--link);text-decoration:underline}
+dl.facts{display:grid;grid-template-columns:7.5rem 1fr;gap:4px 12px;margin:8px 0 0}
+dl.facts dt{color:var(--soft)}
+dl.facts dd{margin:0}
+dl.words dt{font-weight:700}
+dl.words dd{margin:0 0 10px}
+.tag{display:inline-block;background:var(--warnbg);color:var(--warn);border-radius:4px;padding:0 6px;font-size:.82rem;font-weight:700}
+ul,ol{padding-left:1.25rem}
+li{margin-bottom:6px}
+.sources li{font-size:.95rem}
+.sources a{overflow-wrap:anywhere}
+footer{margin-top:48px;font-size:.9rem;padding-bottom:20px}
+.floor{position:fixed;left:0;right:0;bottom:0;height:80px;overflow:hidden;pointer-events:none;background:var(--paper)}
+.floor::after{content:"";position:absolute;left:0;right:-32px;bottom:0;height:32px;background:url(brick.png) repeat-x;background-size:32px 32px;image-rendering:pixelated;animation:ground 1.2s linear infinite}
+.floor::before{content:"";position:absolute;left:0;top:8px;width:32px;height:32px;background:url(sprite.png) no-repeat;background-size:32px 32px;image-rendering:pixelated;animation:fly 14s linear infinite,bob 1.6s steps(4) infinite alternate}
+@keyframes ground{to{transform:translateX(-32px)}}
+@keyframes fly{from{left:-32px}to{left:100%}}
+@keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.floor::before,.floor::after{animation:none}.floor::before{left:75%}}
+body{padding-bottom:80px}
+html{scroll-padding-bottom:80px}
+@media (max-width:460px){dl.facts{grid-template-columns:1fr;gap:0}dl.facts dd{margin-bottom:8px}}

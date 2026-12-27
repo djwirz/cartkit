@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real NES cartridge options</title>
+<meta name="claude:search" content="Research notes on getting a homemade NES program onto real hardware: flash carts, ready-made boards, reusing old cartridges, building a board, and imitation consoles. Includes prices as seen, what was not verified and source links.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav aria-label="Pages"><a href="index.html">The project</a><a href="art.html">Drawing the art</a><a href="cartridge.html" aria-current="page">Real cartridges</a></nav>
+<main>
+<h1>Putting it on a real cartridge</h1>
+<p class="lede">Nothing here has been tried. These are the ways it could be done, from easiest to most hands-on.</p>
+<p class="meta">Checked on 2026-12-18. Nothing was bought. Prices and stock change, so check again before spending. Prices marked "search result" come from a search engine's summary of a page that was not opened.</p>
+<h2>The short answer</h2>
+<ol>
+<li><strong>Easiest:</strong> a <em>flash cart</em>, a cartridge that plays files from a memory card. About US$160 to 220 (search results), plus a console you own.</li>
+<li><strong>First hands-on project:</strong> reuse an old cartridge and swap in your own memory chips.</li>
+<li><strong>From scratch:</strong> order a bare circuit board from an open design and solder the chips on.</li>
+</ol>
+<h2>Two things to know first</h2>
+<p><strong>Which console you have matters.</strong> The front-loading American and European NES (the grey box where the game slides in and pushes down) has a lockout chip. A cartridge needs that chip, or a copy of it, to start. The top-loading NES and the Japanese Famicom do not have it.</p>
+<p><strong>This project's file is the simplest kind of cartridge</strong> (called NROM, "mapper 0"): two memory chips and no extra circuitry.</p>
+<h2>1. Flash cart (buy and copy the file)</h2>
+<div class="cards">
+<div class="card"><h3>Everdrive N8 Pro</h3><p>Copy the file to a memory card, plug the card into the cartridge, plug the cartridge into the console. It was the one product that could be backed up as currently on sale, from reseller listings.</p><dl class="facts"><dt>Cost</dt><dd>About US$160 to 220. Search results: Stone Age Gamer $204.99 to $211.99; Dragonbox €167.23 (EU shop, import tax may apply); Retromodding $219.99, sold out. <span class="tag">Maker's price not verified</span></dd><dt>Effort</dt><dd>Minutes once it arrives</dd><dt>This file</dt><dd>Should work unchanged, our reasoning. <span class="tag">Not confirmed</span></dd><dt>Watch out</dt><dd>Whether it fits and behaves on your model of console was not verified. It starts from its own menu, which may hide start-up bugs (our reasoning).</dd></dl></div>
+<div class="card"><h3>PowerPak</h3><p>An older product whose official development stopped in 2010. Likely second-hand only (our reasoning).</p></div>
+</div>
+<h2>2. Ready-made homebrew boards</h2>
+<p>Cheaper, but they use a different cartridge type (mapper 30), so <strong>the program would need changes first</strong>.</p>
+<div class="cards">
+<div class="card"><h3>T1LT developer cart, "Cartness Everdream"</h3><p>Copy files over USB.</p><dl class="facts"><dt>Cost</dt><dd>US$59.99 as linked from another page. <span class="tag">Its own page not opened</span></dd></dl></div>
+<div class="card"><h3>T1LT "Murder in the Maze" cart kit</h3><p>A pre-built rewritable cartridge sold for the seller's own game. Includes a lockout-chip copy.</p><dl class="facts"><dt>Cost</dt><dd>US$49.99, 6 left when checked</dd><dt>This file</dt><dd><span class="tag">Not stated</span> whether another program can be loaded</dd></dl></div>
+<div class="card"><h3>mrTentacle UNROM 512 board</h3><p>Sold with your file already loaded.</p><dl class="facts"><dt>Cost</dt><dd>US$12</dd><dt>Stock</dt><dd>Sold out since November 2023, so treat as unavailable</dd></dl></div>
+<div class="card"><h3>Other shops</h3><p>Broke Studio's site was down. No NES board was seen at Dragonbox's homebrew service.</p></div>
+</div>
+<h2>3. Reuse an old cartridge</h2>
+<p>Take a used cartridge of the same simple type, remove its two chips, and put in chips holding this program. This is a reading of the wiki, not a tested procedure.</p>
+<ul>
+<li>The original lockout chip stays, so it should work on a front-loader, and it fits a real shell.</li>
+<li>Needs desoldering skill and a chip programmer (a gadget that writes files onto chips). A weekend, our guess.</li>
+<li>Risks: damaged board, wrong chip wiring, wrong donor type.</li>
+<li>Cost: <span class="tag">Not researched</span> for the donor cartridge, chips or programmer.</li>
+</ul>
+<h2>4. Build a board</h2>
+<p>More boards are available than the first round of research found. The most useful find:</p>
+<div class="cards">
+<div class="card"><h3>MouseBiteLabs NES-Cartridges</h3><p>An open design. You buy the bare board (or send the design files to a board factory) and add the chips and a plastic shell. It lists this project's cartridge type, and others for later.</p><dl class="facts"><dt>Cost</dt><dd>US$6 for the bare board. The shop said "Sold out", though an Add to cart button still showed.</dd><dt>If ordering</dt><dd>2 layers, 1.2 mm thick, gold-plated (ENIG), 30° angled edge, per the maker's share page, which calls that newer version untested and the v1.0 board working</dd><dt>Lockout chip</dt><dd><span class="tag">Not stated</span> whether the board includes one. Not needed on a top-loader or Famicom.</dd><dt>Read first</dt><dd>The maker's wiki pages on ordering and programming chips. They were not read for this research.</dd></dl></div>
+</div>
+<p>A suggested path, not yet tried:</p>
+<ol>
+<li>Get the board, rewritable chips (the SST39SF0x0 family) and a programmer such as a TL866. A 2017 guide says about US$50 on eBay; today's price was not checked.</li>
+<li>Set the small solder pad that controls screen "mirroring", then check by running it. The labels can mislead.</li>
+<li>Try it on a top-loader or Famicom first. For a front-loader, add a lockout-chip copy (below).</li>
+</ol>
+<p>Total cost is not known. Our guess is tens of dollars for boards and chips, plus the programmer. Time: weeks at a hobby pace.</p>
+<h3>Other open designs</h3>
+<ul>
+<li><strong>mojo-nes:</strong> the simple type only. No build reports.</li>
+<li><strong>Cartridge-NES:</strong> several board types. No build reports; lower confidence.</li>
+<li><strong>nes-cnrom:</strong> a slightly different cartridge type. No independent build seen.</li>
+<li><strong>fc-rom-vomitter:</strong> for the Famicom; its own page says testing is pending and not to plug in an untested board. Not recommended.</li>
+<li><strong>nes-dev-cart:</strong> an advanced development tool, not a way to ship this program.</li>
+<li><strong>From a blank page:</strong> design your own board in KiCad (free circuit design software). The most learning and the most that can go wrong.</li>
+</ul>
+<p>Board factory prices seen: OSH Park, $5 per square inch for three copies, so about $30 for three small boards (our arithmetic, not a quote). JLCPCB advertises "from $2.00 / 5 pcs", a starting price only.</p>
+<p>No YouTube build video was found or watched.</p>
+<h3>The lockout chip on a front-loader</h3>
+<ul>
+<li>Copies can be made with a tiny cheap chip (ATtiny13A) running "AVRCICZZ". A 2013 forum thread reports it working on US and European consoles; other regions were untested.</li>
+<li><span class="tag">Sources disagree</span> on one setting used when writing that chip. Check against the software's own files before using either value.</li>
+<li>No shop selling these ready-written was found. Writing one needs another small programmer.</li>
+<li>Or avoid it: use a top-loader or Famicom, or reuse an old cartridge. Some people modify the console instead; only do that to one you own.</li>
+</ul>
+<h2>Not the original hardware</h2>
+<p>Modern devices that imitate the console are handy for sharing, but they cannot show how a real console would behave. This file should work on them (our reasoning, not tried).</p>
+<ul>
+<li><strong>Analogue Pocket</strong> with a community-made NES add-on: US$239.99.</li>
+<li><strong>MiSTer:</strong> a hobbyist system. Its cost was not looked up.</li>
+<li><strong>Analogue Nt mini:</strong> shown as sold out. <strong>Hyperkin</strong> consoles: not verified.</li>
+</ul>
+<h2>What only a real console can show</h2>
+<ul>
+<li>What is left in memory when the power comes on. It varies between machines, and the published measurements came from one 1988 console.</li>
+<li>Whether the program's start-up and per-frame work finish in time. Emulators are more forgiving (our reasoning).</li>
+<li>Real controllers and cables.</li>
+<li>For a home-built cartridge: poor contact, a badly fitting shell, or the mirroring pad set backwards.</li>
+</ul>
+<h2>If the project grows</h2>
+<p>A bigger game would need a bigger cartridge type (such as UNROM 512 or BNROM), which means changing the program and writing that decision down first.</p>
+<details><summary>Technical notes for later</summary>
+<ul>
+<li>Today: NROM (iNES mapper 0), 32 KiB program, 8 KiB fixed graphics, horizontal mirroring, no save memory, no sound.</li>
+<li>Moving to UNROM 512 (mapper 30): graphics become rewritable memory (CHR-RAM), so copy tiles in at start-up through $2006/$2007, change the file header, split the program into a switchable and a fixed 16 KiB bank, and check which bank is selected at power-on.</li>
+<li>Wait for the picture chip (PPU) to warm up, about 30,000 processor cycles, before writing to it. Worth checking in the start-up code.</li>
+<li>The NES connector has 72 pins at 2.50 mm spacing, so ordinary 0.1 inch edge connectors do not fit. Famicom cartridges use 60 pins; adapters exist (price not read).</li>
+<li>Lockout chips differ by region (3193 and 6113 North America and Japan-type video, 3197, 3195 and 3196 elsewhere).</li>
+<li>AVRCICZZ wiring from one wiki: chip pin 2 to cartridge pin 71, 5 to 35, 6 to 34, 7 to 70, 8 to +5 V, 4 to ground; remove the original chip and cut its reset track.</li>
+</ul></details>
+<h2>Not verified</h2>
+<ul>
+<li>Everdrive N8 Pro: maker's price, stock and shipping (the maker's store would not load), the list of supported cartridge types, console fit, memory card format, power needs.</li>
+<li>All flash cart retail prices are from search summaries.</li>
+<li>Chip programmer and chip prices and stock. Where to buy the INL programmer. Whether the sanni Cart Reader writes NES boards (its page did not say; the mrTentacle listing says it works).</li>
+<li>Whether MouseBiteLabs boards are in stock (their Etsy pages would not load), and their wiki's subpages.</li>
+<li>Whether anyone independent has built the other open designs.</li>
+<li>Lockout-chip copy settings, and regions beyond North America and Europe.</li>
+<li>Cost and availability of an old cartridge or a console.</li>
+<li>Hyperkin products, MiSTer's hardware needs and price.</li>
+<li>Whether start-up behaviour measured on one console holds for others.</li>
+</ul>
+<h2>Words used here</h2>
+<dl class="words"><dt>Cartridge (cart)</dt><dd>The plastic game you plug into the console. Inside is a circuit board with chips.</dd><dt>Flash cart</dt><dd>A cartridge that plays files from a memory card.</dd><dt>Homebrew</dt><dd>Games and hardware made by hobbyists.</dd><dt>Mapper</dt><dd>The type of circuitry inside a cartridge.</dd><dt>Lockout chip (CIC)</dt><dd>A chip that stops unapproved cartridges from starting.</dd><dt>Chip programmer</dt><dd>A gadget that writes a file onto a memory chip.</dd><dt>Famicom</dt><dd>The Japanese version of the console.</dd><dt>Open design</dt><dd>Plans published for anyone to use, under stated terms.</dd></dl>
+<h2 id="sources">Sources</h2>
+<p>Read on 2026-12-18. The note after each link says how far to trust it.</p>
+<h3>The console and cartridge basics (NESdev wiki)</h3>
+<ul class="sources"><li><a href="https://www.nesdev.org/wiki/CIC_lockout_chip">www.nesdev.org/wiki/CIC_lockout_chip</a>: lockout chip, edited 2026-08-19</li><li><a href="https://www.nesdev.org/wiki/Cartridge_connector">www.nesdev.org/wiki/Cartridge_connector</a>: connector, edited 2026-08-31</li><li><a href="https://www.nesdev.org/wiki/NROM">www.nesdev.org/wiki/NROM</a>: edited 2026-03-15</li><li><a href="https://www.nesdev.org/wiki/Programming_NROM">www.nesdev.org/wiki/Programming_NROM</a>: edited 2025-10-23</li><li><a href="https://www.nesdev.org/wiki/INES_Mapper_000">www.nesdev.org/wiki/INES_Mapper_000</a>: simplest cartridge type</li><li><a href="https://nesdev.org/wiki/CPU_power_up_state">nesdev.org/wiki/CPU_power_up_state</a>: search summary; page not opened</li><li><a href="https://nesdev.org/wiki/PPU_power_up_state">nesdev.org/wiki/PPU_power_up_state</a>: search summary; page not opened</li><li><a href="https://www.nesdev.org/wiki/Init_code">www.nesdev.org/wiki/Init_code</a>: search summary; page not opened</li><li><a href="https://www.nesdev.org/wiki/Mask_ROM_pinout">www.nesdev.org/wiki/Mask_ROM_pinout</a>: chip wiring, edited 2025-10-04</li><li><a href="https://www.nesdev.org/wiki/UNROM_512">www.nesdev.org/wiki/UNROM_512</a>: edited 2025-10-24</li><li><a href="https://www.nesdev.org/wiki/GTROM">www.nesdev.org/wiki/GTROM</a>: edited 2026-10-16</li><li><a href="https://www.nesdev.org/wiki/INES_Mapper_034">www.nesdev.org/wiki/INES_Mapper_034</a>: BNROM, edited 2026-08-06</li><li><a href="https://www.nesdev.org/wiki/CNROM">www.nesdev.org/wiki/CNROM</a>: cartridge type</li><li><a href="https://www.nesdev.org/wiki/User:Lidnariq/NES-21G-CPU-72P">www.nesdev.org/wiki/User:Lidnariq/NES-21G-CPU-72P</a>: a Nintendo test board, not buildable</li><li><a href="https://en.wikipedia.org/wiki/CIC_(Nintendo)">en.wikipedia.org/wiki/CIC_(Nintendo)</a>: edited 2026-04-24</li></ul>
+<h3>Flash carts and imitation consoles</h3>
+<ul class="sources"><li><a href="https://www.nesdev.org/wiki/Everdrive_N8_Pro">www.nesdev.org/wiki/Everdrive_N8_Pro</a>: edited 2023-02-14</li><li><a href="https://www.nesdev.org/wiki/PowerPak">www.nesdev.org/wiki/PowerPak</a>: edited 2026-05-21</li><li><a href="https://krikzz.com/our-products/cartridges/everdrive-n8-pro-72pin.html">krikzz.com/our-products/cartridges/everdrive-n8-pro-72pin.html</a>: maker, NES; would not load</li><li><a href="https://krikzz.com/our-products/cartridges/n8-pro-fami.html">krikzz.com/our-products/cartridges/n8-pro-fami.html</a>: maker, Famicom; would not load</li><li><a href="https://stoneagegamer.com/everdrive-n8-pro-base-gray-nes.html">stoneagegamer.com/everdrive-n8-pro-base-gray-nes.html</a>: search summary; page not opened</li><li><a href="https://stoneagegamer.com/everdrive-n8-pro-peppermint-nes.html">stoneagegamer.com/everdrive-n8-pro-peppermint-nes.html</a>: search summary; page not opened</li><li><a href="https://dragonbox.de/en/everdrives-flashcarts/everdrive-n8-pro">dragonbox.de/en/everdrives-flashcarts/everdrive-n8-pro</a>: search summary; page not opened</li><li><a href="https://www.retromodding.com/products/krikzzs-everdrive-n8-pro">www.retromodding.com/products/krikzzs-everdrive-n8-pro</a>: search summary; page not opened</li><li><a href="https://www.analogue.co/pocket">www.analogue.co/pocket</a>: Pocket price; page undated</li><li><a href="https://www.analogue.co/developer">www.analogue.co/developer</a>: official add-on list</li><li><a href="https://www.analogue.co/products">www.analogue.co/products</a>: Nt mini status</li><li><a href="https://github.com/agg23/openFPGA-NES">github.com/agg23/openFPGA-NES</a>: community NES add-on</li><li><a href="https://github.com/MiSTer-devel/NES_MiSTer">github.com/MiSTer-devel/NES_MiSTer</a>: MiSTer NES</li><li><a href="https://www.hyperkin.com">www.hyperkin.com</a>: redirected; not verified</li></ul>
+<h3>Ready-made boards</h3>
+<ul class="sources"><li><a href="https://www.tindie.com/products/mrtentacle/unrom512-nesmaker-compatible-nes-pcb-smd-prebuilt/">www.tindie.com/products/mrtentacle/unrom512-nesmaker-compatible-nes-pcb-smd-prebuilt</a>: listing read</li><li><a href="https://www.elecrow.com/store/mrTentacle">www.elecrow.com/store/mrTentacle</a>: not opened</li><li><a href="https://www.tindie.com/products/t1lt/murder-in-the-maze-nes-homebrew-game-cart-kit">www.tindie.com/products/t1lt/murder-in-the-maze-nes-homebrew-game-cart-kit</a>: listing read</li><li><a href="https://www.tindie.com/products/t1lt/cartness-everdream-usb-homebrew-nes-cartridge/">www.tindie.com/products/t1lt/cartness-everdream-usb-homebrew-nes-cartridge</a>: not opened</li><li><a href="https://dragonbox.de/en/homebrew-production">dragonbox.de/en/homebrew-production</a>: production service</li><li><a href="https://www.brokestudio.fr">www.brokestudio.fr</a>: site was down</li><li><a href="https://www.tindie.com/products/mrtentacle/60-to-72-pin-adapter-for-famicom-to-nes/">www.tindie.com/products/mrtentacle/60-to-72-pin-adapter-for-famicom-to-nes</a>: search summary; page not opened</li></ul>
+<h3>MouseBiteLabs</h3>
+<ul class="sources"><li><a href="https://mousebitelabs.store/products/nintendo-nes-cartridge-circuit-board-discrete-mapper">mousebitelabs.store/products/nintendo-nes-cartridge-circuit-board-discrete-mapper</a>: shop page read</li><li><a href="https://github.com/MouseBiteLabs/NES-Cartridges">github.com/MouseBiteLabs/NES-Cartridges</a>: design files, CC-BY-SA-4.0</li><li><a href="https://github.com/MouseBiteLabs/NES-Cartridges/wiki/Discrete-Mapper">github.com/MouseBiteLabs/NES-Cartridges/wiki/Discrete-Mapper</a>: edited 2025-10-22</li><li><a href="https://www.pcbway.com/project/shareproject/Nintendo_Entertainment_System_NES_Discrete_Mapper_PCB_1d9f0e3d.html">www.pcbway.com/project/shareproject/Nintendo_Entertainment_System_NES_Discrete_Mapper_PCB_1d9f0e3d.html</a>: board factory share page</li><li><a href="https://mousebitelabs.com/2017/06/25/how-to-make-an-nes-reproduction-cartridge/">mousebitelabs.com/2017/06/25/how-to-make-an-nes-reproduction-cartridge</a>: build guide, 2017; partly known from summaries only</li><li><a href="https://mousebitelabs.com/2020/09/11/nes-reproduction-quick-guide-custom-pcb/">mousebitelabs.com/2020/09/11/nes-reproduction-quick-guide-custom-pcb</a>: not opened</li><li><a href="https://www.etsy.com/listing/869384793/nintendo-nes-cartridge-circuit-board">www.etsy.com/listing/869384793/nintendo-nes-cartridge-circuit-board</a>: would not load</li><li><a href="https://www.etsy.com/listing/1238181548/nintendo-nes-cartridge-circuit-board">www.etsy.com/listing/1238181548/nintendo-nes-cartridge-circuit-board</a>: would not load</li></ul>
+<h3>Other designs and board factories</h3>
+<ul class="sources"><li><a href="https://github.com/doragasu/mojo-nes">github.com/doragasu/mojo-nes</a>: design</li><li><a href="https://www.pcbway.com/project/shareproject/Simple_NES_Cart_Mojo_Nes_06c31078.html">www.pcbway.com/project/shareproject/Simple_NES_Cart_Mojo_Nes_06c31078.html</a>: asks for 1.2 mm, 45° edge</li><li><a href="https://github.com/viuhimciuc/Cartridge-NES">github.com/viuhimciuc/Cartridge-NES</a>: design</li><li><a href="https://github.com/emeargt/nes-cnrom">github.com/emeargt/nes-cnrom</a>: design</li><li><a href="https://github.com/schenkzoola/NES">github.com/schenkzoola/NES</a>: not opened</li><li><a href="https://github.com/Keitark/fc-rom-vomitter">github.com/Keitark/fc-rom-vomitter</a>: design, untested</li><li><a href="https://www.hardlabs.io/boards/nesos-dev--nes-dev-cart">www.hardlabs.io/boards/nesos-dev--nes-dev-cart</a>: development cartridge</li><li><a href="https://oshpark.com">oshpark.com</a>: prices</li><li><a href="https://jlcpcb.com">jlcpcb.com</a>: starting price</li><li><a href="https://www.pcbway.com/project/shareproject/NES_to_Famicom_90_Cartridge_Adapter_bc327f53.html">www.pcbway.com/project/shareproject/NES_to_Famicom_90_Cartridge_Adapter_bc327f53.html</a>: thickness note, search summary; page not opened</li><li><a href="https://www.muramasaentertainment.com/">www.muramasaentertainment.com</a>: not opened</li></ul>
+<h3>Lockout-chip copies and programmers</h3>
+<ul class="sources"><li><a href="https://forums.nesdev.org/viewtopic.php?p=107685">forums.nesdev.org/viewtopic.php?p=107685</a>: 2013 thread</li><li><a href="https://moddingfridays.bleu255.com/Multi-Region_NES_CIC_Clone">moddingfridays.bleu255.com/Multi-Region_NES_CIC_Clone</a>: wiring, edited 2019-06-17</li><li><a href="https://github.com/Akerasoft/avrciczzusa">github.com/Akerasoft/avrciczzusa</a>: US and Canada variant</li><li><a href="https://github.com/db-electronics/NESCIC">github.com/db-electronics/NESCIC</a>: another copy</li><li><a href="https://github.com/marcellodash/cic-nes-core">github.com/marcellodash/cic-nes-core</a>: search result only</li><li><a href="https://gitlab.com/InfiniteNesLives/INL-retro-progdump">gitlab.com/InfiniteNesLives/INL-retro-progdump</a>: programmer software</li><li><a href="https://github.com/sanni/cartreader">github.com/sanni/cartreader</a>: archived 2026-06-15</li><li><a href="https://github.com/oscartreader">github.com/oscartreader</a>: not opened</li></ul>
+<h3>Forum threads and older write-ups (opinions, not verified)</h3>
+<ul class="sources"><li><a href="https://forums.nesdev.org/viewtopic.php?t=3383">forums.nesdev.org/viewtopic.php?t=3383</a>: 2007; also the old worry about board thickness</li><li><a href="https://forums.nesdev.org/viewtopic.php?t=6560">forums.nesdev.org/viewtopic.php?t=6560</a>: 2010</li><li><a href="https://forums.nesdev.org/viewtopic.php?t=26754">forums.nesdev.org/viewtopic.php?t=26754</a>: 2026</li><li><a href="https://forums.nesdev.org/viewtopic.php?t=26793">forums.nesdev.org/viewtopic.php?t=26793</a>: 2026</li><li><a href="https://forums.nesdev.org/viewtopic.php?t=26810">forums.nesdev.org/viewtopic.php?t=26810</a>: 2026</li><li><a href="https://forums.nesdev.org/viewtopic.php?t=26974">forums.nesdev.org/viewtopic.php?t=26974</a>: 2026</li><li><a href="https://poorstudenthobbyist.blogspot.com/2014/10/making-your-own-nes-reproduction.html">poorstudenthobbyist.blogspot.com/2014/10/making-your-own-nes-reproduction.html</a>: search summary; page not opened</li><li><a href="https://callanbrown.com/index.php/advanced-mmc3-nes-reproduction">callanbrown.com/index.php/advanced-mmc3-nes-reproduction</a>: search summary; page not opened</li><li><a href="http://www.raphnet.net/electronique/nes_cart/nes_cart_en.php">www.raphnet.net/electronique/nes_cart/nes_cart_en.php</a>: not opened; may be offline</li><li><a href="https://www.instructables.com/NES-in-a-Cartridge/">www.instructables.com/NES-in-a-Cartridge</a>: search summary; page not opened</li><li><a href="https://www.youtube.com/watch?v=gCWhWBtu0LA">www.youtube.com/watch?v=gCWhWBtu0LA</a>: not watched; relevance unknown</li></ul>
+</main>
+<footer><p><a href="index.html">Back to the project page</a></p></footer>
+<div class="floor" aria-hidden="true"></div>
+</body>
+</html>
