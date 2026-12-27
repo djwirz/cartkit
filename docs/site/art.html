@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel art options for the NES</title>
+<meta name="claude:search" content="Research notes comparing ways to draw pixel art for a homemade NES program: drawing tools, converting pictures, licensing and learning resources. Includes what was not verified and source links.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav aria-label="Pages"><a href="index.html">The project</a><a href="art.html" aria-current="page">Drawing the art</a><a href="cartridge.html">Real cartridges</a></nav>
+<main>
+<h1>Drawing the art</h1>
+<p class="lede">How could the pictures in this project be made better? Here are the options.</p>
+<p class="meta">Checked on 2026-12-18. Research only: none of these tools was installed, bought or tried. Prices and versions may have changed.</p>
+<h2>The short answer</h2>
+<ul>
+<li><strong>Quickest:</strong> sketch something, shrink it to a tiny picture by computer, then tidy it by hand.</li>
+<li><strong>Best for learning:</strong> draw dot by dot over your own rough sketch, in Aseprite or Pixelorama.</li>
+<li><strong>Safest for copyright:</strong> use only your own drawings, or work from someone who has given them away for any use.</li>
+</ul>
+<h2>What the old console allows</h2>
+<p>These limits come from the NESdev wiki, a community reference.</p>
+<ul>
+<li>Pictures are built from small squares of 8 by 8 dots, called tiles. There is room for 256 background tiles and 256 tiles for moving things.</li>
+<li>Each small picture uses very few colours: in practice three, plus a shared background or see-through colour (our reading of the wiki).</li>
+<li>The background picks its colour set for each 16 by 16 block, not for each dot.</li>
+<li>The console can show 64 moving pieces (sprites) at once, but only 8 side by side on one line. Extra ones vanish, which is why old games flicker.</li>
+<li>There is no single "correct" version of the colours. TVs and emulators differ.</li>
+</ul>
+<h2>How this project takes pictures today</h2>
+<p>It reads a PNG picture saved in "indexed" mode, where each dot is stored as a number from 0 to 3. Width and height must be multiples of 8. The actual colours are chosen separately in a small text file. It does not yet handle full screen layouts or animation.</p>
+<h2>Drawing programs</h2>
+<div class="cards">
+<div class="card"><h3>Aseprite</h3><p>A well-liked pixel art editor with animation. It does not stop you from breaking the console's rules.</p><dl class="facts"><dt>Cost</dt><dd>US$19.99 minimum, or build it yourself for free for personal use</dd><dt>Mac</dt><dd>Yes, including Intel Macs</dd><dt>Fits here?</dt><dd>Should work as is. <span class="tag">Saved files not tested</span></dd></dl></div>
+<div class="card"><h3>Pixelorama</h3><p>Free and actively updated, with animation. Its few-colour mode is fairly new, so keep backups.</p><dl class="facts"><dt>Cost</dt><dd>Free</dd><dt>Mac</dt><dd>A Mac version is listed. <span class="tag">Intel not confirmed</span></dd><dt>Fits here?</dt><dd><span class="tag">Not confirmed</span> whether it saves the kind of file needed</dd></dl></div>
+<div class="card"><h3>LibreSprite</h3><p>A free offshoot of an older Aseprite, with a smaller community.</p><dl class="facts"><dt>Cost</dt><dd>Free</dd><dt>Mac</dt><dd>Mac builds exist. <span class="tag">Intel not confirmed</span></dd><dt>Fits here?</dt><dd>Probably, our guess. <span class="tag">Not confirmed</span></dd></dl></div>
+<div class="card"><h3>Piskel and GrafX2</h3><p>Piskel runs in a web browser and suits quick sketches. GrafX2 lists no Mac version. Neither looks like a safe choice here.</p><dl class="facts"><dt>Cost</dt><dd>Free</dd></dl></div>
+</div>
+<h2>Tools made for the NES, and map tools</h2>
+<div class="cards">
+<div class="card"><h3>NEXXT</h3><p>Knows the console's rules and can lay out screens and larger characters. It is for Windows; it reportedly works on a Mac through Wine, a compatibility layer, which was not tried. It saves different files, so it would be a previewer, or need a conversion step.</p><dl class="facts"><dt>Cost</dt><dd>Free</dd></dl></div>
+<div class="card"><h3>NESTool and YY-CHR</h3><p>NESTool announced a Mac version in 2020 and may no longer be maintained. YY-CHR is a Windows tile editor.</p><dl class="facts"><dt>Cost</dt><dd><span class="tag">Not found</span></dd></dl></div>
+<div class="card"><h3>NESmaker</h3><p>A commercial all-in-one game maker for people who do not program. It would replace how this project is built, so it is not recommended here.</p><dl class="facts"><dt>Cost</dt><dd><span class="tag">Price not found</span></dd></dl></div>
+<div class="card"><h3>Tiled</h3><p>Lays out whole screens from tiles you have already drawn. It does not draw tiles, and the project would need a new conversion step.</p><dl class="facts"><dt>Cost</dt><dd>Free (pay what you like)</dd><dt>Mac</dt><dd>macOS 13 or newer</dd></dl></div>
+</div>
+<h2>Other routes</h2>
+<div class="cards">
+<div class="card"><h3>Shrink a bigger picture or photo</h3><p>A short script can shrink a picture and cut it down to four shades. Good for simple shapes and logos. Detailed pictures and photos turn to mush (our expectation, not tested). Only use your own pictures, or ones you are licensed to use.</p></div>
+<div class="card"><h3>Trace your own sketch</h3><p>Put a rough drawing on a faint layer and draw over it. Slower, but the best way to learn. Never trace art from commercial games.</p></div>
+<div class="card"><h3>AI image tools, for ideas only</h3><p>Handy for trying out characters and moods. The companies' terms can give you ownership between you and them, but that does not prove the picture can be copyrighted or that it copies nobody. Suggestion: keep AI images out of the project and redraw from scratch.</p><p><span class="tag">From memory, not checked</span> The US Copyright Office's position is said to be that purely AI-made output generally is not protected. Check before relying on it. This is not legal advice.</p></div>
+<div class="card"><h3>Free art packs</h3><p>"CC0" means the creator gave up their rights, so anyone may use it. Kenney's art is CC0; whether Kenney has NES-style sets was not checked. Always check the individual item, and remember a licence is only as good as the uploader's right to give it. Packs usually need redrawing to fit the console.</p></div>
+<div class="card"><h3>Pay an artist</h3><p>Ask for the right file type and limits, and get the rights in writing.</p><dl class="facts"><dt>Cost</dt><dd><span class="tag">Not researched</span></dd></dl></div>
+</div>
+<h2>Where to learn</h2>
+<ul>
+<li>NESdev wiki: current and detailed, but technical.</li>
+<li>Nerdy Nights and Famicom Party: older or code-focused lessons, little about art.</li>
+<li>Lospec: colour lists and general pixel art tutorials.</li>
+<li>No tutorial specifically about NES pixel art was found. The search was not thorough.</li>
+</ul>
+<h2>If someone takes this further</h2>
+<ol>
+<li>Before picking an editor, save a tiny test picture from it and check the project reads it correctly.</li>
+<li>Useful small additions to the project: a check that reports problems with pictures, and a preview in the chosen colours.</li>
+<li>Keep a credits file that records where every picture and reference came from.</li>
+</ol>
+<h2>Not verified</h2>
+<ul>
+<li>Whether Aseprite, Pixelorama, LibreSprite, Piskel or GrafX2 save files that keep the colour numbers this project needs. Nothing was run.</li>
+<li>Intel Mac versions of LibreSprite and Pixelorama.</li>
+<li>Upkeep and licence of NESTool; YY-CHR's official page and price; NESmaker's price and Mac support.</li>
+<li>Whether NEXXT runs through Wine on an Intel Mac.</li>
+<li>OpenGameArt's licence help page (blocked) and itch.io's (missing page), and whether either checks that uploaders own their work.</li>
+<li>The text of the US Copyright Office reports (only cover pages were readable), and Stability's full licence.</li>
+<li>Kenney NES-style packs; artist prices.</li>
+<li>A commonly quoted figure of "54 usable colours", and the exact 8-per-line behaviour.</li>
+<li>How the picture-shrinking library picks the closest colour.</li>
+<li>Some search results, such as a Pixelorama 1.1.10 bug fix post, were not opened in full.</li>
+</ul>
+<h2>Words used here</h2>
+<dl class="words"><dt>Pixel art</dt><dd>Pictures drawn dot by dot.</dd><dt>Tile</dt><dd>A small 8 by 8 square. Bigger pictures are made of several.</dd><dt>Sprite</dt><dd>A tile that can move around, such as the ship.</dd><dt>Palette</dt><dd>A short list of the colours a picture may use.</dd><dt>PNG</dt><dd>A common picture file type.</dd><dt>Emulator</dt><dd>A program that imitates the console.</dd><dt>Licence</dt><dd>The permission that says what you may do with someone's work.</dd></dl>
+<h2 id="sources">Sources</h2>
+<p>Read on 2026-12-18. The note after each link says how far to trust it.</p>
+<h3>Console limits (NESdev wiki)</h3>
+<ul class="sources"><li><a href="https://www.nesdev.org/wiki/PPU_pattern_tables">www.nesdev.org/wiki/PPU_pattern_tables</a>: page read, edited 2026-06-22</li><li><a href="https://www.nesdev.org/wiki/PPU_attribute_tables">www.nesdev.org/wiki/PPU_attribute_tables</a>: page read, edited 2024-01-16</li><li><a href="https://www.nesdev.org/wiki/PPU_palettes">www.nesdev.org/wiki/PPU_palettes</a>: page read, edited 2026-09-13</li><li><a href="https://www.nesdev.org/wiki/PPU_sprite_evaluation">www.nesdev.org/wiki/PPU_sprite_evaluation</a>: page read, edited 2025-02-11</li><li><a href="https://www.nesdev.org/wiki/PPU_OAM">www.nesdev.org/wiki/PPU_OAM</a>: page read, edited 2025-10-22</li></ul>
+<h3>Editors and tools</h3>
+<ul class="sources"><li><a href="https://www.aseprite.org/faq/">www.aseprite.org/faq</a>: price and Mac support</li><li><a href="https://github.com/aseprite/aseprite/blob/main/EULA.txt">github.com/aseprite/aseprite/blob/main/EULA.txt</a>: licence</li><li><a href="https://www.aseprite.org/docs/color-mode/">www.aseprite.org/docs/color-mode</a>: colour modes</li><li><a href="https://github.com/aseprite/aseprite/releases">github.com/aseprite/aseprite/releases</a>: versions</li><li><a href="https://github.com/LibreSprite/LibreSprite">github.com/LibreSprite/LibreSprite</a>: project page</li><li><a href="https://github.com/LibreSprite/LibreSprite/releases">github.com/LibreSprite/LibreSprite/releases</a>: versions</li><li><a href="https://github.com/Orama-Interactive/Pixelorama">github.com/Orama-Interactive/Pixelorama</a>: Pixelorama project page</li><li><a href="https://github.com/Orama-Interactive/Pixelorama/releases">github.com/Orama-Interactive/Pixelorama/releases</a>: versions</li><li><a href="https://orama-interactive.itch.io/pixelorama/devlog/1504423/pixelorama-v1110-is-out-v12-enters-its-beta-stage">orama-interactive.itch.io/pixelorama/devlog/1504423/pixelorama-v1110-is-out-v12-enters-its-beta-stage</a>: seen only as a search snippet</li><li><a href="https://github.com/piskelapp/piskel">github.com/piskelapp/piskel</a>: Piskel</li><li><a href="https://grafx2.gitlab.io/grafx2/">grafx2.gitlab.io/grafx2</a>: GrafX2 downloads</li><li><a href="https://frankengraphics.itch.io/nexxt">frankengraphics.itch.io/nexxt</a>: NEXXT; its version numbers disagree (3.7.7 and 3.8.0)</li><li><a href="https://www.nesdev.org/wiki/Tools">www.nesdev.org/wiki/Tools</a>: list of tools; converters listed there were not tried</li><li><a href="https://github.com/ClusterM/nestiler">github.com/ClusterM/nestiler</a>: NesTiler, not tried</li><li><a href="https://github.com/pubby/pixeler">github.com/pubby/pixeler</a>: NES Pixeler, not tried</li><li><a href="https://buttondown.com/famicomparty/archive/famicom-party-nestool-builds-for-windows-and-mac">buttondown.com/famicomparty/archive/famicom-party-nestool-builds-for-windows-and-mac</a>: NESTool announcement, 2020</li><li><a href="https://www.nesdev.org/wiki/YY-CHR">www.nesdev.org/wiki/YY-CHR</a>: YY-CHR, edited 2026-06-04</li><li><a href="https://www.nesmakers.com/">www.nesmakers.com</a>: NESmaker forum</li><li><a href="https://thorbjorn.itch.io/tiled">thorbjorn.itch.io/tiled</a>: Tiled download</li><li><a href="https://www.mapeditor.org/">www.mapeditor.org</a>: Tiled home</li><li><a href="https://pillow.readthedocs.io/en/stable/reference/Image.html">pillow.readthedocs.io/en/stable/reference/Image.html</a>: picture-shrinking library</li></ul>
+<h3>Rights and free art</h3>
+<ul class="sources"><li><a href="https://openai.com/policies/row-terms-of-use/">openai.com/policies/row-terms-of-use</a>: terms, effective 2026-01-01</li><li><a href="https://stability.ai/license">stability.ai/license</a>: summary only; full agreement not read</li><li><a href="https://www.copyright.gov/ai/">www.copyright.gov/ai</a>: reports; only cover pages readable</li><li><a href="https://kenney.nl/support">kenney.nl/support</a>: CC0 statement</li><li><a href="https://creativecommons.org/publicdomain/zero/1.0/">creativecommons.org/publicdomain/zero/1.0</a>: what CC0 means</li><li><a href="http://wiki.creativecommons.org/Best_practices_for_attribution">wiki.creativecommons.org/Best_practices_for_attribution</a>: crediting CC-BY work</li></ul>
+<h3>Learning</h3>
+<ul class="sources"><li><a href="https://www.nesdev.org/wiki/Programming_guide">www.nesdev.org/wiki/Programming_guide</a>: edited 2026-11-03; also mentions commissioning art</li><li><a href="https://nerdy-nights.nes.science/">nerdy-nights.nes.science</a>: older lessons, 2009 to 2017</li><li><a href="https://famicom.party/book/">famicom.party/book</a>: programming book, no art chapter</li><li><a href="https://lospec.com/palette-list/nintendo-entertainment-system">lospec.com/palette-list/nintendo-entertainment-system</a>: one of several colour lists</li><li><a href="https://lospec.com/pixel-art-tutorials">lospec.com/pixel-art-tutorials</a>: general tutorials</li></ul>
+</main>
+<footer><p><a href="index.html">Back to the project page</a></p></footer>
+<div class="floor" aria-hidden="true"></div>
+</body>
+</html>
