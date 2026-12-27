@@ -1,38 +1,33 @@
-/* Layout idea: one narrow column, a TV-like screen for the recording, a brick floor under every page. */
+/* Layout idea: the page is the game's screen. Its sky behind everything, its bricks and ship along the bottom. */
 :root{
-  --paper:#eef5fd; --card:#ffffff; --ink:#14213a; --soft:#4a5873; --line:#c4d6ee;
-  --sky:#4c9aee; --brick:#96261c; --mortar:#6d6a12; --link:#1552a8; --warn:#8a4b00; --warnbg:#fff1d6;
+  --paper:#4c9aec; --card:#f4f9ff; --ink:#0a132b; --soft:#3b4a68; --line:#0a132b;
+  --link:#0d3f8c; --warn:#7a3f00; --warnbg:#ffe7b3;
   --display:"Pixelify Sans", "Trebuchet MS", sans-serif;
   --body:"Atkinson Hyperlegible", Verdana, sans-serif;
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --paper:#0f1626; --card:#182239; --ink:#e8effb; --soft:#aebbd4; --line:#2e3d5e;
-  --link:#8cc2ff; --warn:#ffcf7d; --warnbg:#3a2c10; color-scheme:dark;}}
-:root[data-theme="dark"]{
-  --paper:#0f1626; --card:#182239; --ink:#e8effb; --soft:#aebbd4; --line:#2e3d5e;
-  --link:#8cc2ff; --warn:#ffcf7d; --warnbg:#3a2c10; color-scheme:dark;}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.6 var(--body);overflow-wrap:break-word}
 main,nav,footer{max-width:44rem;margin:0 auto;padding:0 20px}
 nav{display:flex;flex-wrap:wrap;gap:6px 20px;padding-top:18px;font-size:.95rem}
 nav a[aria-current]{color:var(--ink);font-weight:700;text-decoration:none}
-a{color:var(--link)}
-a:focus-visible,summary:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+a{color:var(--ink)}
+.card a{color:var(--link)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 h1,h2,h3{font-family:var(--display);line-height:1.15;text-wrap:balance;margin:0;font-variant-ligatures:none}
 h1{font-size:clamp(2rem,8vw,3.1rem);margin:28px 0 12px}
 h2{font-size:1.65rem;margin:44px 0 12px}
 h3{font-size:1.25rem;margin:0 0 6px}
 p{margin:0 0 14px}
 .lede{font-size:1.2rem}
-.meta{color:var(--soft);font-size:.95rem}
+.meta{font-size:.95rem}
 .screen{margin:24px auto;max-width:540px;background:#1c1c22;border-radius:18px;padding:14px}
 .screen img{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px}
 .screen figcaption{color:#c9cbd6;font-size:.9rem;padding-top:10px}
 .cards{display:grid;gap:14px}
-.card{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:16px 18px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:0;padding:16px 18px;box-shadow:6px 6px 0 rgba(10,19,43,.35)}
 .card p:last-child,.card dl:last-child,.card ul:last-child{margin-bottom:0}
-a.card{display:block;text-decoration:none;color:var(--ink);border-color:var(--sky)}
+a.card{display:block;text-decoration:none;color:var(--ink);}
 a.card h3{color:var(--link);text-decoration:underline}
 dl.facts{display:grid;grid-template-columns:7.5rem 1fr;gap:4px 12px;margin:8px 0 0}
 dl.facts dt{color:var(--soft)}
@@ -44,7 +39,14 @@ ul,ol{padding-left:1.25rem}
 li{margin-bottom:6px}
 .sources li{font-size:.95rem}
 .sources a{overflow-wrap:anywhere}
-footer{margin-top:48px;color:var(--soft);font-size:.9rem;padding-bottom:20px}
-.floor{height:48px;margin-top:24px;background-color:var(--brick);
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath fill='%236d6a12' d='M0 0h32v3H0zM0 16h32v3H0zM0 0h3v16H0zM16 16h3v16h-3z'/%3E%3C/svg%3E");background-size:32px 32px}
+footer{margin-top:48px;font-size:.9rem;padding-bottom:20px}
+.floor{position:fixed;left:0;right:0;bottom:0;height:80px;overflow:hidden;pointer-events:none;background:var(--paper)}
+.floor::after{content:"";position:absolute;left:0;right:-32px;bottom:0;height:32px;background:url(brick.png) repeat-x;background-size:32px 32px;image-rendering:pixelated;animation:ground 1.2s linear infinite}
+.floor::before{content:"";position:absolute;left:0;top:8px;width:32px;height:32px;background:url(sprite.png) no-repeat;background-size:32px 32px;image-rendering:pixelated;animation:fly 14s linear infinite,bob 1.6s steps(4) infinite alternate}
+@keyframes ground{to{transform:translateX(-32px)}}
+@keyframes fly{from{left:-32px}to{left:100%}}
+@keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.floor::before,.floor::after{animation:none}.floor::before{left:75%}}
+body{padding-bottom:80px}
+html{scroll-padding-bottom:80px}
 @media (max-width:460px){dl.facts{grid-template-columns:1fr;gap:0}dl.facts dd{margin-bottom:8px}}
