@@ -48,7 +48,7 @@ The background is a grid of 32x30 tiles of 8x8 pixels, held in the PPU's *nameta
 
 **Consequences for the design**
 
-- **Budget: at most 16 tile writes a frame**, a third of what was measured. A mower two tiles wide needs two new tiles each time it moves 8 pixels, so this is ample, and growing back fits too. The main loop fills a queue; the NMI handler empties it. That queue gets its own ADR in the slice that builds it.
+- **Budget: at most 16 tile writes a frame**, a third of what was measured. A mower two tiles wide needs two new tiles each time it moves 8 pixels, so this is ample, and growing back fits too. The main loop fills a queue; the NMI handler empties it. The queue is [ADR 0012](adr/0012-background-tile-queue.md).
 - **Stripes are tiles, not palettes.** Light and dark are different tiles, so stripes can change every 8 pixels and no attribute bytes are written while running.
 - **One palette layout for the whole hole.** In all four palettes, the backdrop is the rough and the first two colours are the light and dark stripe. Only the third colour differs: sand, water, tree or flag green. So a bunker or pond can sit anywhere without the 16x16 areas showing seams. Each area still gets only one of those third colours.
 - **Sprites:** the person and mower are two sprites wide (16 pixels), well under the per-line limit.
@@ -66,7 +66,7 @@ The route is a list in the ROM of straight legs and turns, written for this hole
 
 ## 7. Slices (one PR each, after this one)
 
-1. **A mower that drives itself and stripes a plain fairway.** The second ROM in the build (ADR 0011), `make run ROM=mow`, placeholder person, straight lanes over a rectangle, the tile queue and its ADR. It stops when the fairway is done.
+1. **A mower that drives itself and stripes a plain fairway** (built). The second ROM in the build (ADR 0011), `make run ROM=mow`, placeholder person, straight lanes over a rectangle, the tile queue and its ADR. It stops when the fairway is done.
 2. **The calm loop.** Hold, grow back, start again; the speed byte; the more-than-one-cycle test.
 3. **The golf hole.** Tee, green, flag, bunkers, pond, trees; the route around them.
 4. **Patterns.** Checkerboard and diagonal, taking turns with straight stripes.

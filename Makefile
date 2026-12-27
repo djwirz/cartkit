@@ -9,17 +9,28 @@ LD65 ?= ld65
 MESEN ?= /Applications/Mesen.app/Contents/MacOS/Mesen
 
 BUILD := build
-ROM   := $(BUILD)/cartkit.nes
+CARTKIT_ROM := $(BUILD)/cartkit.nes
 DBG   := $(BUILD)/cartkit.dbg
 SRC   := $(wildcard src/*.s)
 OBJ   := $(patsubst src/%.s,$(BUILD)/%.o,$(SRC))
 
+# The second ROM, a golf course that mows itself (ADR 0011). It shares the tools, the
+# linker config and the header with cartkit; its own source and art are in roms/mow/.
+MOW_DIR := roms/mow
+MOW     := $(BUILD)/mow
+MOW_ROM := $(BUILD)/mow.nes
+MOW_OBJ := $(MOW)/header.o $(MOW)/main.o
+MOW_GENERATED := $(MOW)/bg.chr $(MOW)/sprites.chr $(MOW)/palette.inc
+
+# Which ROM `make run` and `make watch` open: cartkit (the first) or mow.
+ROM ?= cartkit
+
 .PHONY: rom run watch gif test clean
 .DEFAULT_GOAL := rom
 
-rom: $(ROM)
+rom: $(CARTKIT_ROM) $(MOW_ROM)
 
-$(ROM): $(OBJ) cfg/nrom.cfg
+$(CARTKIT_ROM): $(OBJ) cfg/nrom.cfg
 	$(LD65) -C cfg/nrom.cfg --dbgfile $(DBG) -o $@ $(OBJ)
 
 # Generated assets (ADR 0006, ADR 0008): PNG -> tiles, TOML -> palette include.
@@ -44,22 +55,40 @@ $(BUILD)/%.o: src/%.s | $(BUILD)
 # files, so name them here to be sure edits to the art rebuild the ROM.
 $(BUILD)/main.o: $(GENERATED)
 
-$(BUILD):
-	mkdir -p $(BUILD)
+$(BUILD) $(MOW):
+	mkdir -p $@
 
-# Build, then open the ROM in a fresh Mesen, replacing the one this started last time
+$(MOW_ROM): $(MOW_OBJ) cfg/nrom.cfg
+	$(LD65) -C cfg/nrom.cfg --dbgfile $(BUILD)/mow.dbg -o $@ $(MOW_OBJ)
+
+$(MOW)/bg.chr: $(MOW_DIR)/assets/background.png tools/png2chr.py | $(MOW)
+	uv run python tools/png2chr.py $< -o $@ --size 4096
+
+$(MOW)/sprites.chr: $(MOW_DIR)/assets/sprites.png tools/png2chr.py | $(MOW)
+	uv run python tools/png2chr.py $< -o $@ --size 4096
+
+$(MOW)/palette.inc: $(MOW_DIR)/assets/palettes.toml tools/mkpalette.py | $(MOW)
+	uv run python tools/mkpalette.py $< -o $@
+
+$(MOW)/header.o: src/header.s | $(MOW)
+	$(CA65) -g --create-dep $(MOW)/header.d -o $@ $<
+
+$(MOW)/main.o: $(MOW_DIR)/src/main.s $(MOW_GENERATED) | $(MOW)
+	$(CA65) -g -I $(MOW) --bin-include-dir $(MOW) --create-dep $(MOW)/main.d -o $@ $<
+
+# Build, then open a ROM (ROM=mow for the second) in a fresh Mesen, replacing the one this started last time
 # (tools/runmesen.py, ADR 0010). A Mesen you started by hand is never touched.
-run: rom
-	@uv run python tools/runmesen.py "$(MESEN)" "$(CURDIR)/$(ROM)" "$(BUILD)/mesen.pid"
+run: $(BUILD)/$(ROM).nes
+	@uv run python tools/runmesen.py "$(MESEN)" "$(CURDIR)/$<" "$(BUILD)/mesen.pid"
 
 # Rebuild and reload whenever a source, config, asset or tool file changes.
 watch:
-	uv run watchfiles --target-type command "$(MAKE) run" src cfg assets tools
+	uv run watchfiles --target-type command "$(MAKE) run ROM=$(ROM)" src cfg assets tools roms
 
 # The README's animated GIF, played from the ROM by tools/capture_gif.py in cynes. The
 # same ROM gives the same file; the GIF is committed, regenerate it after changing the ROM.
 gif: rom
-	uv run python tools/capture_gif.py $(ROM) -o docs/ship.gif
+	uv run python tools/capture_gif.py $(CARTKIT_ROM) -o docs/ship.gif
 
 # ruff for the Python, pytest for the ROM file (and later the tools and headless runs).
 test: rom
@@ -70,4 +99,4 @@ test: rom
 clean:
 	rm -rf $(BUILD)
 
--include $(OBJ:.o=.d)
+-include $(OBJ:.o=.d) $(MOW_OBJ:.o=.d)
