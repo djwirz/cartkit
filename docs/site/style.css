@@ -73,3 +73,7 @@ html{scroll-padding-bottom:80px}
 [data-theme=mower] .floor::before{margin-left:-8px}
 @keyframes trail{from{width:16px}to{width:calc(100% + 48px)}}
 @media (prefers-reduced-motion:reduce){[data-theme=mower] .floor::before,[data-theme=mower] .floor::after{animation:none}[data-theme=mower] .floor::after{width:calc(75% + 48px)}}
+
+/* The switch between the two versions, at the end of the page links. */
+nav .switch{margin-left:auto;border:2px solid var(--ink);padding:0 10px;font-size:.85rem;text-decoration:none}
+html:not(.js) nav .needs-js{display:none}
