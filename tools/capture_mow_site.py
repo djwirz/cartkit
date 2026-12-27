@@ -1,12 +1,14 @@
 """Make the pictures for the mower version of the friends' page from the mow ROM.
 
-Writes two files into the output folder:
+Writes three files into the output folder:
 
 - mow.gif: a whole mow, run headless in cynes and sped up. The `pace` byte in the
   console's memory is set to 1 pixel a frame (the ROM ships with 7), the way
   tests/test_mow.py does it, and every 16th frame is kept.
 - mower.png: the mower and its person, built from the sprite tiles, transparent
   around them and turned to face right.
+- mow-preview.png: the finished stripes, 1200x630, the picture a link to mower.html
+  shows in a messaging app.
 
 Usage: python tools/capture_mow_site.py build/mow.nes -o docs/site
 (run `make` first: it needs the ROM and the .dbg symbol file beside it)
@@ -66,6 +68,14 @@ def mower_picture(frame: np.ndarray) -> Image.Image:
     return Image.fromarray(picture).transpose(Image.Transpose.ROTATE_270)  # clockwise
 
 
+def preview_picture(last: Image.Image) -> Image.Image:
+    """The finished mow (already at twice size) centred on more rough, 1200x630."""
+    frame = last.convert("RGB")
+    canvas = Image.new("RGB", (1200, 630), frame.getpixel((0, 0)))  # the corner is rough
+    canvas.paste(frame, ((1200 - frame.width) // 2, (630 - frame.height) // 2))
+    return canvas
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("rom", type=Path)
@@ -83,7 +93,10 @@ def main(argv: list[str] | None = None) -> int:
         optimize=False,
     )
     mower_picture(first).save(args.output / "mower.png")
-    print(f"Wrote mow.gif ({sum(durations) / 1000:.0f} s) and mower.png to {args.output}")
+    preview_picture(images[-1]).save(args.output / "mow-preview.png")
+    print(
+        f"Wrote mow.gif ({sum(durations) / 1000:.0f} s), mower.png and mow-preview.png to {args.output}"
+    )
     return 0
 
 

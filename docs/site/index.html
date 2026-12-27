@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mower-title="A golf course that mows itself">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,16 +7,14 @@
 <meta name="claude:search" content="A plain-language page about a homemade program in the NES (Nintendo) game file format that runs in an emulator. It shows a short recording and links to notes on drawing pixel art and on putting it on a real cartridge.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
-<script src="theme.js"></script>
 </head>
 <body>
 <nav aria-label="Pages"><a href="index.html" aria-current="page">The project</a><a href="art.html">Drawing the art</a><a href="cartridge.html">Real cartridges</a></nav>
 <main>
-<div class="ship-only">
 <h1>A homemade Nintendo game file</h1>
 <p class="lede">This is a real game file for the NES, the Nintendo console from the 1980s. It plays in an <strong>emulator</strong>, which is a program that imitates the console.</p>
 <figure class="screen">
-<img src="ship.gif" width="512" height="480" loading="lazy" alt="A small ship flying around a blue sky above a brick floor">
+<img src="ship.gif" width="512" height="480" alt="A small ship flying around a blue sky above a brick floor">
 <figcaption>A recording made with an emulator. Colours can differ a little between emulators and TVs.</figcaption>
 </figure>
 <p>There is a brick floor and a small ship, and you can fly the ship with the direction pad. That is all so far. It has no sound, no enemies and no goal, so it is not really a game yet.</p>
@@ -24,43 +22,13 @@
 <p>In theory, yes. The file could be put on a cartridge (or a memory card in a special cartridge) and played on the real console. <strong>That has not been tried.</strong> Real hardware can behave differently from an emulator.</p>
 <h2>What the project was for</h2>
 <p>The aim was to learn how these old machines work and to build a quick way to change the program, run it and check it. A computer also tests automatically that the ship moves when a button is pressed.</p>
-</div>
-<div class="mower-only">
-<h1>A golf course that mows itself</h1>
-<p class="lede">The idea is a golf hole seen from above, where a small person pushes a mower around on their own and lays stripes into the grass. Nobody plays it. It is an art piece, meant to be left running and watched.</p>
-<figure class="screen">
-<img src="mow.gif" width="512" height="480" loading="lazy" alt="Seen from above, a small person pushes a red mower up and down a square of grass, leaving light and dark green stripes">
-<figcaption>A recording made with an emulator, sped up about twenty times: one mow really takes about five minutes. It jumps back to long grass only because the recording repeats.</figcaption>
-</figure>
-<p>It is a real game file for the NES, the Nintendo console from the 1980s. It plays in an <strong>emulator</strong>, which is a program that imitates the console.</p>
-<h2>What works today</h2>
-<p>This is an early version.</p>
-<ul>
-<li>The mower sets off by itself. The buttons do nothing.</li>
-<li>It mows a plain square of grass in twelve lanes, up one and down the next, which makes light and dark stripes.</li>
-<li>When it reaches the end it stops and stays there.</li>
-<li>There is no sound.</li>
-</ul>
-<h2>Still to come</h2>
-<p>These are plans. None of them is built yet.</p>
-<ul>
-<li>The grass growing back and the mowing starting again, forever.</li>
-<li>A whole golf hole: tee, green and flag, sand bunkers, a pond and trees.</li>
-<li>Other mowing patterns, such as a checkerboard and diagonal stripes.</li>
-<li>A person and mower that move and turn more naturally.</li>
-</ul>
-<h2>Could it run on a real Nintendo?</h2>
-<p>In theory, yes, from a cartridge or a memory card in a special cartridge. <strong>That has not been tried.</strong> Real hardware can behave differently from an emulator.</p>
-<h2>How it is checked</h2>
-<p>A computer tests automatically that the mower moves with nothing pressed, that pressing buttons changes nothing, and that the stripes come out light and dark in turn.</p>
-</div>
 <h2>Read more</h2>
 <div class="cards">
 <a class="card" href="art.html"><h3>Drawing the art</h3><p>Ways to make the little pictures (pixel art), what they cost, and what the old console allows.</p></a>
 <a class="card" href="cartridge.html"><h3>Putting it on a real cartridge</h3><p>From buying a ready-made cartridge to building one yourself.</p></a>
 </div>
 </main>
-<footer><p>A personal hobby project, not made or endorsed by Nintendo. It uses no Nintendo art or games. Built with Claude Code.</p><p class="mower-only">The project started with a little spaceship. <a href="index.html" data-plain>See that version</a>.</p></footer>
+<footer><p>A personal hobby project, not made or endorsed by Nintendo. It uses no Nintendo art or games. Built with Claude Code.</p></footer>
 <div class="floor" aria-hidden="true"></div>
 </body>
 </html>
