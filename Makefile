@@ -20,7 +20,7 @@ MOW_DIR := roms/mow
 MOW     := $(BUILD)/mow
 MOW_ROM := $(BUILD)/mow.nes
 MOW_OBJ := $(MOW)/header.o $(MOW)/main.o
-MOW_GENERATED := $(MOW)/bg.chr $(MOW)/sprites.chr $(MOW)/palette.inc $(MOW)/course.inc
+MOW_GENERATED := $(MOW)/bg.chr $(MOW)/sprites.chr $(MOW)/mower.inc $(MOW)/palette.inc $(MOW)/course.inc
 
 # Which ROM `make run` and `make watch` open: cartkit (the first) or mow.
 ROM ?= cartkit
@@ -64,14 +64,17 @@ $(MOW_ROM): $(MOW_OBJ) cfg/nrom.cfg
 $(MOW)/bg.chr: $(MOW_DIR)/assets/background.png tools/png2chr.py | $(MOW)
 	uv run python tools/png2chr.py $< -o $@ --size 4096
 
-$(MOW)/sprites.chr: $(MOW_DIR)/assets/sprites.png tools/png2chr.py | $(MOW)
-	uv run python tools/png2chr.py $< -o $@ --size 4096
+# One run writes both the sprite tiles and the tables that place them.
+$(MOW)/sprites.chr: $(MOW_DIR)/assets/mower.png $(MOW_DIR)/assets/sprites.png tools/mkmower.py tools/png2chr.py | $(MOW)
+	uv run python tools/mkmower.py $(MOW_DIR)/assets/mower.png $(MOW_DIR)/assets/sprites.png --chr $(MOW)/sprites.chr --inc $(MOW)/mower.inc
+
+$(MOW)/mower.inc: $(MOW)/sprites.chr ;
 
 $(MOW)/palette.inc: $(MOW_DIR)/assets/palettes.toml tools/mkpalette.py | $(MOW)
 	uv run python tools/mkpalette.py $< -o $@
 
 # The golf hole: a text drawing -> tile map, palette areas and route (ADR 0013).
-$(MOW)/course.inc: $(MOW_DIR)/assets/course.txt tools/mkcourse.py | $(MOW)
+$(MOW)/course.inc: $(MOW_DIR)/assets/course.txt $(MOW_DIR)/assets/mower.png tools/mkcourse.py tools/mkmower.py | $(MOW)
 	uv run python tools/mkcourse.py $< -o $@
 
 $(MOW)/header.o: src/header.s | $(MOW)
