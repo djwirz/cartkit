@@ -8,6 +8,8 @@ Second ROM, `mow` (a self-driving golf course mower): `docs/mow-spec.md` (slices
 The first ROM's next scope, "cruise" (a bigger ship, a sky and a drifting floor), is in `docs/spec.md` section 6, slices 6-10. Slices 6 (ship and flame), 7 (clouds and hills) and 8 (the drift) are built.
 Adding ROMs and the site selector: `docs/roms-spec.md` (slices in section 7) and ADR 0018. Agreed. All four slices are built (one folder and `rom.toml` per ROM, the `Makefile` finds them; the shared header is in `shared/`; `tools/mksite.py` generates the site, with a ROM menu). Adding a ROM: the checklist in section 3.
 
+Third ROM, `backyard` (a yard seen from above): `docs/backyard-spec.md` (slices in section 5) and ADR 0021. It reads no controller; don't call it self-playing in anything a visitor reads.
+
 ## How we work
 - Pull requests only; never push to `main`. Merged PRs are the project's record.
 - Spec first, then one thin slice per PR. Start each slice in plan mode.
