@@ -11,7 +11,7 @@ Writes three files into the output folder:
 - mow-preview.png: the mow part way through, 1200x630, the picture a link to
   mower.html shows in a messaging app.
 
-Usage: python tools/capture_mow_site.py build/mow.nes -o docs/site
+Usage: python tools/capture_mow_site.py build/mow.nes -o roms/mow/site
 (run `make` first: it needs the ROM and the .dbg symbol file beside it)
 """
 

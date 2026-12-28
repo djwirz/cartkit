@@ -83,9 +83,9 @@ New scope. Dan approved these mock-ups on 2026-12-28, over a "hover" version wit
 7. **Clouds and hills**, still. This needs the attribute table (which palette each 16x16 block uses), not written today. The mock-up's sky needed about 74 of the 256 background tiles.
 8. **The drift**, floor and sky together at the floor's speed.
 9. **The slower sky.** The scroll (`PPUSCROLL`) is changed partway down the frame, when the PPU reports "sprite 0 hit" (`PPUSTATUS` bit 6) at the floor. An ADR in this PR records the choice, because it gives sprite 0 a fixed job and the ship moves to later sprites.
-10. **The page theme.** Built as `cartkit`'s theme, so it waits for slice 3 of [roms-spec](roms-spec.md) (the site generator). It does not need the menu.
+10. **The page theme.** Built as `cartkit`'s theme, on the site generator (slice 3 of [roms-spec](roms-spec.md), built since this was written). It does not need the menu.
 
-Until slice 10, the recording on the page shows the new game while the bottom strip still shows the old ship.
+Until slice 10, the recording on the page shows the new game while the bottom strip and the link-preview picture still show the old ship.
 
 **Testing** (behaviour only, as in section 7)
 - White is shared by the ship and the clouds, so the tests can no longer find the ship by colour alone. Slice 6 replaced that.

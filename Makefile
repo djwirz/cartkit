@@ -18,7 +18,7 @@ NES  := $(ROMS:%=$(BUILD)/%.nes)
 # Which ROM `make run`, `make watch` and `make gif` use.
 ROM ?= cartkit
 
-.PHONY: rom run watch gif test clean
+.PHONY: rom run watch gif site test clean
 .DEFAULT_GOAL := rom
 
 rom: $(NES)
@@ -84,8 +84,13 @@ watch:
 gif: $(BUILD)/$(ROM).nes
 	$(GIF_CMD)
 
+# The website, from the manifests and docs/site/ (tools/mksite.py). It needs no ROM.
+site:
+	rm -rf $(BUILD)/site
+	uv run python tools/mksite.py -o $(BUILD)/site
+
 # ruff for the Python, pytest for the ROM files, the tools and headless runs.
-test: rom
+test: rom site
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run pytest -q

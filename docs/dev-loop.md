@@ -19,8 +19,9 @@ edit a .s file, a PNG or a palettes.toml under roms/ (or shared/header.s)
 | `make` | Builds every ROM (each folder in `roms/` with a `rom.toml`, [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md)) and its symbol file: `build/cartkit.nes`, `build/mow.nes`. |
 | `make run` | Builds, then opens the ROM in a fresh Mesen, replacing the one `make run` started before. |
 | `make watch` | Runs `make run` whenever something under `shared`, `cfg`, `tools` or `roms` changes. `ROM=mow` picks the second ROM, here and for `make run`. A build error is printed and the running Mesen is left alone until the next good save. |
-| `make test` | Builds, then ruff and pytest (tool tests, ROM file checks, headless runs of the ROM, symbol checks). This is what CI runs. |
-| `make gif` | Re-records one ROM's committed recording: `docs/ship.gif`, or with `ROM=mow` the mower pictures in `docs/site/`. |
+| `make test` | Builds, writes the site, then ruff and pytest (tool tests, ROM file checks, headless runs of the ROM, symbol checks). This is what CI runs. |
+| `make gif` | Re-records one ROM's committed recording: `docs/ship.gif`, or with `ROM=mow` the mower pictures in `roms/mow/site/`. |
+| `make site` | Writes the website to `build/site/` from the ROM manifests and `docs/site/`. |
 | `make clean` | Removes `build/`. |
 
 ### How long it takes (in words, on this machine)

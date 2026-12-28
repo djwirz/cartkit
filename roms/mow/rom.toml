@@ -1,2 +1,23 @@
 # Its presence is what makes the folder a ROM (ADR 0018, docs/roms-spec.md).
 description = "A golf course that mows itself."
+
+[site]
+label       = "Mower"
+order       = 2
+page        = "mower.html"
+title       = "A golf course that mows itself"
+summary     = "A small person mows stripes into the grass, it grows back, and they start again. A homemade program for the old Nintendo console, made to be left running and watched. Early version."
+words       = "roms/mow/site/words.html"
+gif         = "roms/mow/site/mow.gif"
+gif_alt     = "Seen from above, a small person pushes a red mower up and down a square of grass, leaving light and dark green stripes, which then grow back"
+preview     = "roms/mow/site/mow-preview.png"
+preview_alt = "Seen from above, a square of grass mowed in light and dark green stripes"
+css         = "roms/mow/site/theme.css"
+
+[site.theme]
+paper = "#8fcd6c"
+card  = "#f6fbef"
+ink   = "#0b2108"
+soft  = "#35502f"
+line  = "#0b2108"
+link  = "#14532d"
