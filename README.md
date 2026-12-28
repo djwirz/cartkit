@@ -1,8 +1,8 @@
 # cartkit
 
-Two small programs for the original Nintendo console (the NES), written from scratch in 6502 assembly, with the tools to build, run and test them.
+Three small programs for the original Nintendo console (the NES), written from scratch in 6502 assembly, with the tools to build, run and test them.
 
-<h3 align="center"><a href="https://djwirz.github.io/cartkit/">See both on the website →</a></h3>
+<h3 align="center"><a href="https://djwirz.github.io/cartkit/">See them on the website →</a></h3>
 <p align="center">Plain language and recordings. No programming needed.</p>
 
 <table>
@@ -39,9 +39,9 @@ make test            # build, lint and test headless, with no emulator window
 To watch them you also need Mesen 2, in its maintained fork [MesenCE](https://github.com/nesdev-org/MesenCE/releases) (tested with 2.2.1):
 
 ```
-make run             # the spaceship
-make run ROM=mow     # the mower
-make run ROM=backyard  # a backyard fire that annoys the neighbour (docs/backyard-spec.md)
+make run               # the spaceship
+make run ROM=mow       # the mower
+make run ROM=backyard  # the backyard fire
 ```
 
 This has been set up on one Intel Mac only; [the setup notes](docs/dev-loop.md#setting-up-mesen-on-macos) cover where `make` looks for Mesen and a problem with SDL2. Apple Silicon, Windows and real hardware have not been tried.
@@ -51,7 +51,7 @@ This has been set up on one Intel Mac only; [the setup notes](docs/dev-loop.md#s
 
 | Command | What it does |
 |---|---|
-| `make watch` | Rebuilds and reopens in Mesen when a source or art file changes (`ROM=mow` for the mower) |
+| `make watch` | Rebuilds and reopens in Mesen when a source or art file changes (`ROM=mow` or `ROM=backyard` for another) |
 | `make gif` | Re-records the spaceship GIF above; `ROM=mow` re-records the mower pictures |
 | `make site` | Writes the website to `build/site/` |
 | `make clean` | Removes `build/` |
@@ -59,7 +59,7 @@ This has been set up on one Intel Mac only; [the setup notes](docs/dev-loop.md#s
 | Folder | What is in it |
 |---|---|
 | `roms/<name>/` | One ROM: source, art and its manifest, `rom.toml` |
-| `shared/` | The file header both ROMs use |
+| `shared/` | The file header every ROM uses |
 | `tools/` | Python: art to tiles, recordings, the website |
 | `tests/` | Tool tests, ROM file checks and headless runs that press buttons and look at the result |
 
@@ -72,7 +72,7 @@ CI runs `make test` on every pull request and keeps the built ROMs as an artifac
 | If you want | Go to |
 |---|---|
 | The story, including what went wrong | [Case study](docs/case-study.md) (the first milestone, spaceship only) |
-| What was planned, and what is next | Specs: [spaceship](docs/spec.md), [mower](docs/mow-spec.md), [adding ROMs and the website](docs/roms-spec.md) |
+| What was planned, and what is next | Specs: [spaceship](docs/spec.md), [mower](docs/mow-spec.md), [backyard](docs/backyard-spec.md), [adding ROMs and the website](docs/roms-spec.md) |
 | Why it is built this way | [Decision records](docs/adr/) |
 | How the edit, build and run loop works | [Dev loop notes](docs/dev-loop.md) |
 | Ways to draw the art, or to put it on a real cartridge | Research on the website, checked 2026-12-18: [art](https://djwirz.github.io/cartkit/art.html), [cartridges](https://djwirz.github.io/cartkit/cartridge.html) (none tried) |
