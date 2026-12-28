@@ -74,8 +74,9 @@ $(MOW)/palette.inc: $(MOW_DIR)/assets/palettes.toml tools/mkpalette.py | $(MOW)
 	uv run python tools/mkpalette.py $< -o $@
 
 # The golf hole: a text drawing -> tile map, palette areas and route (ADR 0013).
-$(MOW)/course.inc: $(MOW_DIR)/assets/course.txt $(MOW_DIR)/assets/tee.txt $(MOW_DIR)/assets/mower.png tools/mkcourse.py tools/mkmower.py | $(MOW)
-	uv run python tools/mkcourse.py $< --tee $(MOW_DIR)/assets/tee.txt -o $@
+MOW_DRAWINGS := $(addprefix $(MOW_DIR)/assets/,course.txt tee.txt fairway.txt green.txt)
+$(MOW)/course.inc: $(MOW_DRAWINGS) $(MOW_DIR)/assets/mower.png tools/mkcourse.py tools/mkmower.py | $(MOW)
+	uv run python tools/mkcourse.py $< --tee $(MOW_DIR)/assets/tee.txt --fairway $(MOW_DIR)/assets/fairway.txt --green $(MOW_DIR)/assets/green.txt -o $@
 
 $(MOW)/header.o: src/header.s | $(MOW)
 	$(CA65) -g --create-dep $(MOW)/header.d -o $@ $<

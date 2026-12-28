@@ -20,14 +20,14 @@ make clean
 How the loop works, how to set up Mesen on a Mac, and what was slow or wrong along the way: [docs/dev-loop.md](docs/dev-loop.md). What was built, how it was tested, and what went wrong: [docs/case-study.md](docs/case-study.md).
 
 ## The second ROM: a golf course that mows itself
-`mow` is being built as something to leave running and watch: a small person with a mower drives themself and lays down mowing stripes. So far they start on an island golf hole seen from above, wipe to a close view of the tee and stripe it, wipe back, mow the fairway in straight stripes and the green across the bridge in diagonal ones, let the grass grow back and start again, forever; more close-up views are still to come ([spec](docs/mow-spec.md)).
+`mow` is being built as something to leave running and watch: a small person with a mower drives themself and lays down mowing stripes. So far a round starts on an island golf hole seen from above and wipes to close views of the tee, the fairway and the green in turn (straight stripes, then diagonal ones on the green), showing the hole again after each; then the grass grows back and it starts again, forever. The walk between sections and night are still to come ([spec](docs/mow-spec.md)).
 
 ```
 make run ROM=mow     # build, then open build/mow.nes in Mesen
 make watch ROM=mow
 ```
 
-A whole round takes about eight minutes, and the controller does nothing.
+A whole round takes just under ten minutes, and the controller does nothing.
 
 ## In plain language
 [`docs/site/`](docs/site/) is a [small website](https://djwirz.github.io/cartkit/) for people who do not program: what this is, the recording, and two pages of research (checked 2026-12-18) on [ways to draw the art](https://djwirz.github.io/cartkit/art.html) and [ways to put it on a real cartridge](https://djwirz.github.io/cartkit/cartridge.html). None of the cartridge options has been tried.
