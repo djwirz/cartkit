@@ -8,7 +8,7 @@ Items marked **(unverified)** were not checked by running code or against a sour
 
 ## 1. What you see
 
-Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going. Today it shows the overview only**: the island hole, mowed from the map, diagonally on the green (slices 1-5, section 7).
+Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going.** Today it shows the overview, wipes to the close view of the tee and back, and mows the fairway and green from the map; the other close views and the walk across the map are still to come (section 7).
 
 ![Mock-up of a whole round](mow/journey.gif)
 
@@ -81,14 +81,14 @@ The background is a grid of 32x30 tiles of 8x8 pixels, held in the PPU's *nameta
 - **Stripes are tiles, not palettes.** Light and dark are different tiles, so stripes can change every 8 pixels and no attribute bytes are written while running.
 - **Grass heights as colours.** The backdrop is the rough (`$09`). Every palette has the fairway pair (`$1A` dark, `$2A` light). The third colour is what differs: sand, water, tree, or the pale green (`$3A`) that with `$2A` makes the green's pair. So a green can never share a 16x16 area with sand, water or trees. Night is the same screens in another palette (`$0F`, `$0C`, `$1C`, `$2C`).
 - **The sprite palettes share the backdrop.** Writing colour 0 of a sprite palette changes the rough too, so it must be written with the same value (seen in `cynes` while making the mock-ups).
-- **Room for the screens** ([ADR 0014](adr/0014-a-round-is-still-screens.md)). The ten mock-up screens used 129 different background tiles of the 256 in one pattern table. The close-up mower is 24 sprites, 4 on a line.
-- **Changing view.** The next screen can be written into the PPU's other nametable while the current one shows **(unverified: not built)**.
+- **Room for the screens** ([ADR 0014](adr/0014-a-round-is-still-screens.md)). The ten mock-up screens used 129 different background tiles of the 256 in one pattern table. The close-up mower is up to 27 sprites, at most 8 on a line (diagonally; 4 to 6 otherwise).
+- **Changing view** ([ADR 0017](adr/0017-wipe-by-rewriting-strips.md)). The screen on show is rewritten a strip of 2 tile columns at a time, behind the mower. A strip and the sprite copy finished 16 of the 20 lines of vertical blank in MesenCE (2026-12-28; not on real hardware **(unverified)**).
 - **Sprites:** at most 8 on a line and 64 on screen limits how big the wipe's mower can be.
 - **Edges:** TVs may hide the top and bottom few lines (overscan), so nothing to be mowed goes there **(unverified amount)**.
 
 ## 5. The route
 
-Routes are lists in the ROM of straight legs and turns; there is no path finding while running. Today's one, the overview's, mows the near shore, crosses the bridge, mows the green and drives back. It is generated at build time from the drawing of the hole, `roms/mow/assets/course.txt` ([ADR 0013](adr/0013-course-as-text.md), [ADR 0015](adr/0015-grass-heights-and-route-by-section.md), [ADR 0016](adr/0016-diagonal-stripes-as-a-generated-write-list.md)). Each view will have its own drawing and route, the green's lanes running diagonally. Only grass tiles change. The build fails if the mower would drive over sand, water or a tree.
+Routes are lists in the ROM of straight legs and turns; there is no path finding while running. The overview's mows the fairway, crosses the bridge, mows the green and drives back; the tee on the overview is left out, and the tee's close view (`roms/mow/assets/tee.txt`) has its own route, in lanes twice as wide. It is generated at build time from the drawing of the hole, `roms/mow/assets/course.txt` ([ADR 0013](adr/0013-course-as-text.md), [ADR 0015](adr/0015-grass-heights-and-route-by-section.md), [ADR 0016](adr/0016-diagonal-stripes-as-a-generated-write-list.md)). Each view has, or will have, its own drawing and route, the green's lanes running diagonally. Only grass tiles change. The build fails if the mower would drive over sand, water or a tree.
 
 ## 6. Testing
 
@@ -103,7 +103,10 @@ Routes are lists in the ROM of straight legs and turns; there is no path finding
 3. **The golf hole** (built). One mainland hole on one screen.
 4. **The island overview** (built). The island hole in the new grass colours, straight stripes. At the current speed a mow takes about three and a half minutes and a round about five.
 5. **The mower** (built). Walking steps, turns, a diagonal drawing; the diagonal green. The drawings are `roms/mow/assets/mower.png`; `tools/mkmower.py` cuts them into sprites and flips them for the other directions. The mower is at most 9 sprites.
-6. **The journey.** Close views of tee, fairway and green; the wipe and the walk across the map.
+6. **The journey**, in three parts:
+   - 6a (built): the wipe, and the close view of the tee with the double-size mower. A round is now about eight minutes at the shipped pace.
+   - 6b: the close views of the fairway and green.
+   - 6c: the walk across the map.
 7. **Night.**
 8. **The installation finish.** Leaving it running on a Mac (checked), README and GIF. Then the full mower theme for the website.
 
