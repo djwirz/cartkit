@@ -7,9 +7,19 @@
   background:var(--paper);
 }
 [data-theme=mower] body{background:repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
-[data-theme=mower] .floor{background:linear-gradient(var(--rough),var(--rough)) bottom/100% 48px no-repeat,repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
+[data-theme=mower] .floor{background:linear-gradient(to top right,#982220 50%,transparent 50%) right 22px top 14px/18px 8px no-repeat,linear-gradient(to bottom right,#982220 50%,transparent 50%) right 22px top 22px/18px 8px no-repeat,linear-gradient(#989698,#989698) right 40px top 14px/3px 52px no-repeat,linear-gradient(var(--rough),var(--rough)) bottom/100% 48px no-repeat,repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
 [data-theme=mower] .floor::after{left:-32px;bottom:8px;width:16px;height:32px;background:var(--light);box-shadow:0 8px 0 var(--rough),0 -8px 0 var(--rough);animation:mower-trail 14s linear infinite}
 [data-theme=mower] .floor::before{left:0;bottom:8px;width:48px;height:28px;margin-left:-8px;background:url(mower.png) no-repeat;background-size:48px 28px;z-index:1;animation:mower-drive 14s linear infinite}
 @keyframes mower-trail{from{width:16px}to{width:calc(100% + 48px)}}
 @keyframes mower-drive{from{left:-32px}to{left:100%}}
 @media (prefers-reduced-motion:reduce){[data-theme=mower] .floor::before,[data-theme=mower] .floor::after{animation:none}[data-theme=mower] .floor::before{left:75%}[data-theme=mower] .floor::after{width:calc(75% + 48px)}}
+/* A flag on each heading, and the four stills of a round. */
+[data-theme=mower] h2{position:relative;padding-left:30px}
+[data-theme=mower] h2::before{content:"";position:absolute;left:8px;top:.05em;width:3px;height:1.1em;background:var(--ink)}
+[data-theme=mower] h2::after{content:"";position:absolute;left:11px;top:.05em;border-style:solid;border-width:6px 0 6px 14px;border-color:transparent transparent transparent #982220}
+[data-theme=mower] .round{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 0;padding:0;list-style:none}
+[data-theme=mower] .round li{margin:0;padding:6px;background:var(--card);border:2px solid var(--line);box-shadow:6px 6px 0 var(--shadow);text-align:center;font-size:.85rem}
+[data-theme=mower] .round img{display:block;width:100%;height:auto;image-rendering:pixelated}
+@media (max-width:520px){[data-theme=mower] .round{grid-template-columns:1fr 1fr}}
+/* After dark: the lawn in the ROM's night colours (the rest is [site.night] in rom.toml). */
+[data-theme=mower][data-light=night]{--stripe:#002b34; --rough:#000; --grass:#00323c; --light:#006678}

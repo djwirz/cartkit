@@ -22,3 +22,13 @@ ink   = "#0b2108"
 soft  = "#35502f"
 line  = "#0b2108"
 link  = "#14532d"
+
+# The same six after dark, taken from the ROM's night. Optional: a ROM with this table
+# gets the page's Night / Day button.
+[site.night]
+paper = "#00323c"
+card  = "#001c22"
+ink   = "#e6fbff"
+soft  = "#9fd3dd"
+line  = "#38b4cc"
+link  = "#8fe3f3"

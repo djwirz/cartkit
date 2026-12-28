@@ -1,11 +1,13 @@
 """Make the pictures for the mower version of the friends' page from the mow ROM.
 
-Writes three files into the output folder:
+Writes these files into the output folder:
 
 - mow.gif: one whole round (mow each section, night, grow back), run headless in cynes
   and sped up. The `pace` byte in the console's memory is set to 1 (the ROM's own
   pace is much slower), the way tests/test_mow.py does it, and every
   16th frame is kept. It ends on the uncut hole it began with, so it loops.
+- mow-tee.png, mow-fairway.png, mow-green.png, mow-night.png: the page's "One round"
+  stills, taken from the same run: each close view part mowed, and the hole by night.
 - mower.png: the small mower and its person, as they walk across the hole, transparent
   around them and turned to face right.
 - mow-preview.png: the finished hole by day, 1200x630, the picture a link to
@@ -28,14 +30,21 @@ from capture_gif import _to_palette_images
 ROOT = Path(__file__).resolve().parent.parent
 SYMBOL = re.compile(r'^sym\s+.*?name="(\w+)".*?val=(0x[0-9A-Fa-f]+)', re.MULTILINE)
 KEEP_EVERY = 16
-FRAME_MS = 80
-HOLDING, GROWING, PAUSED, WALKING = 1, 2, 3, 5  # the `state` byte in main.s
 OVERVIEW = 0  # the `view` byte
+FRAME_MS = 80
+MOWING, HOLDING, GROWING, PAUSED, WALKING, NIGHT = 0, 1, 2, 3, 5, 7  # `state` in main.s
+# name -> the (state, view) it is taken from, and how far through that stretch
+STILLS = {
+    "tee": ((MOWING, 1), 0.6),
+    "fairway": ((MOWING, 2), 0.6),
+    "green": ((MOWING, 3), 0.6),
+    "night": ((NIGHT, OVERVIEW), 0.5),
+}
 
 
-def capture(rom: Path) -> tuple[list[Image.Image], np.ndarray, np.ndarray, tuple[int, int, int]]:
-    """Return one sped-up round, a full-colour frame of the finished hole, a frame of the
-    mower walking and where it is in that frame."""
+def capture(rom: Path) -> tuple:
+    """Return one sped-up round, the stills by name, a full-colour frame of the finished
+    hole, a frame of the mower walking and where it is in that frame."""
     from cynes import NES
 
     symbols = {
@@ -58,13 +67,19 @@ def capture(rom: Path) -> tuple[list[Image.Image], np.ndarray, np.ndarray, tuple
 
     nes = start()
     frames = [np.array(nes.step())]
+    tags = [(PAUSED, OVERVIEW)]
     grown = False
     while not (grown and nes[symbols["state"]] == PAUSED):
         if len(frames) > 1000:
             raise RuntimeError("the round did not finish")
         frames.append(np.array(nes.step(frames=KEEP_EVERY)))
+        tags.append((nes[symbols["state"]], nes[symbols["view"]]))
         grown = grown or nes[symbols["state"]] == GROWING
     frames[-1] = np.array(nes.step(frames=2))  # the daylight colours are written
+    stills = {}
+    for name, (tag, through) in STILLS.items():
+        stretch = [n for n, t in enumerate(tags) if t == tag]
+        stills[name] = frames[stretch[int(len(stretch) * through)]]
 
     nes = start()
     run_until(nes, WALKING)
@@ -78,7 +93,7 @@ def capture(rom: Path) -> tuple[list[Image.Image], np.ndarray, np.ndarray, tuple
     fast = start()
     run_until(fast, HOLDING)
     finished = np.array(fast.step(frames=5))
-    return _to_palette_images(frames, scale=2), finished, walking, (*deck, step)
+    return _to_palette_images(frames, scale=2), stills, finished, walking, (*deck, step)
 
 
 def mower_picture(frame: np.ndarray, deck: tuple[int, int, int]) -> Image.Image:
@@ -114,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("rom", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True, help="folder to write into")
     args = parser.parse_args(argv)
-    images, finished, walking, deck = capture(args.rom)
+    images, stills, finished, walking, deck = capture(args.rom)
     images[0].save(
         args.output / "mow.gif",
         save_all=True,
@@ -123,10 +138,12 @@ def main(argv: list[str] | None = None) -> int:
         loop=0,
         optimize=False,
     )
+    for name, frame in stills.items():
+        Image.fromarray(frame).save(args.output / f"mow-{name}.png", optimize=True)
     mower_picture(walking, deck).save(args.output / "mower.png")
     preview_picture(finished).save(args.output / "mow-preview.png")
     print(
-        f"Wrote mow.gif ({len(images) * FRAME_MS / 1000:.0f} s), mower.png and mow-preview.png to {args.output}"
+        f"Wrote mow.gif ({len(images) * FRAME_MS / 1000:.0f} s), mower.png, mow-preview.png and the stills to {args.output}"
     )
     return 0
 

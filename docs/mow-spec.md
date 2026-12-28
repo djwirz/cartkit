@@ -109,7 +109,7 @@ Routes are lists in the ROM of straight legs and turns; there is no path finding
    - 6c (built): the walk across the map, from tee to fairway and from fairway to green.
 7. **Night** (built). The finished hole shows by day for about 15 seconds and by night for as long; the grass grows back in the dark, then day breaks.
 8. **The installation finish.** Leaving it running on a Mac (checked), README and GIF. Then the full mower theme for the website.
-   - To include in that theme (asked by Dan, not built): a night mode toggle on the mower's page. Its look needs a mock-up Dan approves first.
+   - 8a (built): the mower's page theme, with a Night / Day button, stills of a round and flags (mock-up approved by Dan). Still to do: the hour-long run watched on the Mac and the README GIF.
 
 Done means: it runs for an hour in Mesen without anything going wrong, and Dan likes watching it.
 

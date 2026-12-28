@@ -69,6 +69,8 @@ link  = "#14532d"
 - the six theme colours, readable as text on their backgrounds;
 - **a mock-up of the look, approved by Dan** before it is built.
 
+Optional: a `[site.night]` table with the same six colours gives that look a Night / Day button (`mow` has one).
+
 A custom bottom strip or background (`css`) is optional. Without it the page is flat colour with no moving strip. One style sheet holds every look, so each rule in it starts with `[data-theme=<page name without .html>]`; a test checks this.
 
 ### Adding a ROM: checklist
