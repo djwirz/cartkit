@@ -8,7 +8,7 @@ Items marked **(unverified)** were not checked by running code or against a sour
 
 ## 1. What you see
 
-Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going.** Today it shows all of this except night (section 7).
+Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going.** The ROM shows all of this (section 7).
 
 ![Mock-up of a whole round](mow/journey.gif)
 
@@ -79,7 +79,7 @@ The background is a grid of 32x30 tiles of 8x8 pixels, held in the PPU's *nameta
 
 - **Budget: at most 16 tile writes a frame**, a third of what was measured. A mower two tiles wide needs two new tiles each time it moves 8 pixels, so this is ample, and growing back fits too. The main loop fills a queue; the NMI handler empties it. The queue is [ADR 0012](adr/0012-background-tile-queue.md).
 - **Stripes are tiles, not palettes.** Light and dark are different tiles, so stripes can change every 8 pixels and no attribute bytes are written while running.
-- **Grass heights as colours.** The backdrop is the rough (`$09`). Every palette has the fairway pair (`$1A` dark, `$2A` light). The third colour is what differs: sand, water, tree, or the pale green (`$3A`) that with `$2A` makes the green's pair. So a green can never share a 16x16 area with sand, water or trees. Night is the same screens in another palette (`$0F`, `$0C`, `$1C`, `$2C`).
+- **Grass heights as colours.** The backdrop is the rough (`$09`). Every palette has the fairway pair (`$1A` dark, `$2A` light). The third colour is what differs: sand, water, tree, or the pale green (`$3A`) that with `$2A` makes the green's pair. So a green can never share a 16x16 area with sand, water or trees. Night is the same screens in another palette (`$0F`, `$0C`, `$1C`, `$2C`), with one darker step for half a second on the way there and back (chosen by Dan on 2026-12-28). The NMI handler rewrites the four background palettes at `$3F00` during vertical blank.
 - **The sprite palettes share the backdrop.** Writing colour 0 of a sprite palette changes the rough too, so it must be written with the same value (seen in `cynes` while making the mock-ups).
 - **Room for the screens** ([ADR 0014](adr/0014-a-round-is-still-screens.md)). The ten mock-up screens used 129 different background tiles of the 256 in one pattern table. The close-up mower is up to 27 sprites, at most 8 on a line (diagonally; 4 to 6 otherwise).
 - **Changing view** ([ADR 0017](adr/0017-wipe-by-rewriting-strips.md)). The screen on show is rewritten a strip of 2 tile columns at a time, behind the mower. A strip and the sprite copy finished 16 of the 20 lines of vertical blank in MesenCE (2026-12-28; not on real hardware **(unverified)**).
@@ -107,8 +107,9 @@ Routes are lists in the ROM of straight legs and turns; there is no path finding
    - 6a (built): the wipe, and the close view of the tee with the double-size mower.
    - 6b (built): the close views of the fairway and green. Every section is now mowed close up, and a round is just under ten minutes at the shipped pace.
    - 6c (built): the walk across the map, from tee to fairway and from fairway to green.
-7. **Night.**
+7. **Night** (built). The finished hole shows by day for about 15 seconds and by night for as long; the grass grows back in the dark, then day breaks.
 8. **The installation finish.** Leaving it running on a Mac (checked), README and GIF. Then the full mower theme for the website.
+   - To include in that theme (asked by Dan, not built): a night mode toggle on the mower's page. Its look needs a mock-up Dan approves first.
 
 Done means: it runs for an hour in Mesen without anything going wrong, and Dan likes watching it.
 

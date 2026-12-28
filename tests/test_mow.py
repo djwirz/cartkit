@@ -41,6 +41,7 @@ def of_kind(lines: list[str], kinds: str) -> set[tuple[int, int]]:
 
 QUEUE_MAX_BYTES = 16 * 3
 MOWING, HOLDING, GROWING, PAUSED, WIPING, WALKING = 0, 1, 2, 3, 4, 5
+FALLING, NIGHT, DAWNING = 6, 7, 8
 OVERVIEW, TEE, FAIRWAY, GREEN = 0, 1, 2, 3
 OFF_SCREEN_Y = 0xEF  # a sprite with this Y byte or more is not drawn
 MOWER_SPRITES = max(len(s) for scale in (1, 2) for s in mkmower.frames(scale=scale)[1])
@@ -142,7 +143,7 @@ def two_cycles(symbols: dict[str, int]) -> dict:
     """Two whole rounds with the speed byte raised, watched every frame."""
     nes = boot()
     seen: dict = {"boot": nes.step().copy(), "wrapped": 0, "wet": set(), "looks": {}}
-    seen |= {"rounds": [], "regrown": [], "wipes": [], "walks": [], "finished": []}
+    seen |= {"rounds": [], "regrown": [], "wipes": [], "walks": [], "finished": [], "sky": []}
     water = {view: of_kind(LINES[name], "w") for view, name in enumerate(NAMES, 1)}
     fast(nes, symbols)
     state = PAUSED
@@ -193,7 +194,12 @@ def two_cycles(symbols: dict[str, int]) -> dict:
             seen["rounds"].append(done)
             seen["finished"].append(sprite_ys(nes, symbols))
             done = {}
-        if previous == GROWING and state == PAUSED:
+        # The overview after the last section: each stretch of one state, and its last frame.
+        if view == OVERVIEW and state in (HOLDING, FALLING, NIGHT, GROWING, DAWNING):
+            if not seen["sky"] or seen["sky"][-1][0] != state:
+                seen["sky"].append([state, frame])
+            seen["sky"][-1][1] = frame
+        if previous == DAWNING and state == PAUSED:
             seen["regrown"].append(nes.step(frames=2).copy())
             if len(seen["regrown"]) == 2:
                 break
@@ -368,3 +374,42 @@ def test_the_second_round_is_the_same_as_the_first(two_cycles: dict) -> None:
 
 def test_the_tile_queue_stays_within_its_limit(two_cycles: dict) -> None:
     assert 0 < two_cycles["queue_peak"] <= QUEUE_MAX_BYTES
+
+
+def edges(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Where one colour meets another, across and down."""
+    return (frame[:, 1:] != frame[:, :-1]).any(axis=2), (frame[1:] != frame[:-1]).any(axis=2)
+
+
+def brightness(frame: np.ndarray) -> float:
+    """Average luminance: to the eye green is far brighter than blue."""
+    return float((frame @ np.array([0.21, 0.72, 0.07])).mean())
+
+
+def colours_in(frame: np.ndarray) -> set[tuple[int, ...]]:
+    return {tuple(map(int, c)) for c in np.unique(frame.reshape(-1, 3), axis=0)}
+
+
+def test_the_finished_hole_goes_from_day_to_night_and_back(two_cycles: dict) -> None:
+    states = [state for state, _ in two_cycles["sky"]]
+    assert states == [HOLDING, FALLING, NIGHT, GROWING, DAWNING] * 2
+    day, dusk, night, grown, dawn = (frame for _, frame in two_cycles["sky"][:5])
+    assert brightness(day) > brightness(dusk) > brightness(night)
+    assert colours_in(grown) <= colours_in(night), "the grass grows back in the dark"
+    assert colours_in(dawn) <= colours_in(dusk), "and dawn is the same step as dusk"
+
+
+def test_night_is_the_same_hole_in_other_colours(two_cycles: dict) -> None:
+    day, dusk, night = (frame for _, frame in two_cycles["sky"][:3])
+    for darker in (dusk, night):
+        for in_dark, by_day in zip(edges(darker), edges(day), strict=True):
+            assert not (in_dark & ~by_day).any(), "no new shapes"
+        assert edges(darker)[0].sum() > edges(day)[0].sum() * 0.8, "and they can be seen"
+
+
+def test_only_the_finished_hole_is_dark(two_cycles: dict) -> None:
+    rough = two_cycles["boot"][-1, 0]
+    frames = [frame for done in two_cycles["rounds"] for frame in done.values()]
+    frames += [wipe[end] for wipe in two_cycles["wipes"] for end in ("from", "to")]
+    frames += [walk["to"] for walk in two_cycles["walks"]]
+    assert all((frame == rough).all(axis=2).any() for frame in frames)

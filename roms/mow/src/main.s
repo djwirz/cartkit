@@ -98,8 +98,13 @@ GROWING = 2                 ; the grass comes back
 PAUSED  = 3                 ; the overview, before the round starts
 WIPING  = 4                 ; changing view
 WALKING = 5                 ; across the overview to the next section
+FALLING = 6                 ; the finished hole, one step darker
+NIGHT   = 7                 ; the finished hole by night
+DAWNING = 8                 ; grown back, one step short of day
 
-HOLD_TICKS    = 225         ; the finished hole: about half a minute
+HOLD_TICKS    = 112         ; the finished hole by day: about 15 seconds
+NIGHT_TICKS   = 112         ; and by night
+DIM_TICKS     = 4           ; the darker step between them: about half a second
 SECTION_TICKS = 38          ; a finished close view: about five seconds
 PAUSE_TICKS   = 38          ; the overview at the start of a round
 STAND_TICKS   = 15          ; about two seconds standing there before a walk
@@ -156,6 +161,8 @@ strip_attr:  .res 1         ; low byte of the address of its first attribute byt
 count:       .res 1         ; loop counter
 temp:        .res 1
 temp_hi:     .res 1
+colours:     .res 2         ; address of the background palettes to show
+colours_ready: .res 1       ; set by the main loop to have the NMI handler write them
 
 ; The mower's sprite lists (tools/mkmower.py). Included up here so that the assembler
 ; knows MOWER_SPRITES before it is used.
@@ -402,7 +409,11 @@ drive:
     bne @paused
     jmp grow
 @paused:
+    cmp #PAUSED
+    bne @lit
     jmp pause
+@lit:
+    jmp light               ; FALLING, NIGHT or DAWNING
 @mow:
 
     ; Mowing: move one pixel along the route, and queue any tiles just reached.
@@ -724,7 +735,7 @@ hold:
     bne @done
     lda view
     cmp #OVERVIEW
-    beq @grow
+    beq @evening
     lda section             ; a section is done: back to the overview, which shows it
     asl a
     tax
@@ -734,7 +745,51 @@ hold:
     sta next_screen+1
     lda #OVERVIEW
     jmp start_wipe
-@grow:
+@evening:                   ; the finished hole has had its day
+    lda #FALLING
+    sta state
+    lda #DIM_TICKS
+    sta hold_left
+    lda #<palette_dusk
+    ldx #>palette_dusk
+    jmp show_colours
+@done:
+    rts
+
+; The steps from day to night and back: each waits, then changes the colours or moves on.
+light:
+    dec hold_left
+    bne @done
+    lda state
+    cmp #FALLING
+    bne @not_falling
+    lda #NIGHT
+    sta state
+    lda #NIGHT_TICKS
+    sta hold_left
+    lda #<palette_night
+    ldx #>palette_night
+    jmp show_colours
+@not_falling:
+    cmp #NIGHT
+    beq start_grow
+    jsr start_pause         ; DAWNING: the next round, in daylight
+    lda #<palette
+    ldx #>palette
+    jmp show_colours
+@done:
+    rts
+
+; Asks the NMI handler to write the 16 bytes at X (high) and A (low) to the background
+; palettes. Palette memory can only be written while the PPU is not drawing.
+show_colours:
+    sta colours
+    stx colours+1
+    lda #1
+    sta colours_ready
+    rts
+
+start_grow:
     lda #<course_map        ; grow back by the overview's map, not the last view's
     sta map
     lda #>course_map
@@ -745,12 +800,11 @@ hold:
     sta lfsr_lo             ; start the regrowth sequence
     lda #0
     sta lfsr_hi
-@done:
     rts
 
 ; Grows back one tile of grass, on every other tick. Each LFSR value v names tile
 ; n = v - 1 of the screen. Values that are not grass are passed over. When the sequence
-; comes back round to 1, every tile has been visited and the next round starts.
+; comes back round to 1, every tile has been visited and day breaks.
 grow:
     inc grow_beat
     lda grow_beat
@@ -811,7 +865,13 @@ grow:
     lda lfsr_lo
     cmp #1
     bne @more
-    jsr start_pause
+    lda #DAWNING
+    sta state
+    lda #DIM_TICKS
+    sta hold_left
+    lda #<palette_dusk
+    ldx #>palette_dusk
+    jsr show_colours
 @more:
     rts
 
@@ -1054,7 +1114,7 @@ nmi:
     sta OAMDMA              ; copy the sprite table (the CPU waits)
 
     lda queue_ready
-    beq @strip
+    beq @colours
     ldx #0
 @write:
     lda queue,x
@@ -1071,6 +1131,26 @@ nmi:
     lda #0
     sta queue_len
     sta queue_ready
+
+@colours:
+    ; The four background palettes, at PPU $3F00. Colour 0 of the first is the backdrop,
+    ; which every background and sprite palette shares, so the rough darkens too. This
+    ; comes before the strip, which leaves the address counting down the screen.
+    lda colours_ready
+    beq @strip
+    lda #$3F
+    sta PPUADDR
+    lda #$00
+    sta PPUADDR
+    tay
+@colour:
+    lda (colours),y
+    sta PPUDATA
+    iny
+    cpy #16
+    bne @colour
+    lda #0
+    sta colours_ready
 
 @strip:
     lda strip_ready

@@ -34,6 +34,20 @@ def test_second_palette_is_kept_and_rest_copy_the_first(tmp_path: Path) -> None:
     assert data[:16] == bytes([1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 1, 2, 3, 4])
 
 
+def test_night_sets_get_their_own_labels_and_are_optional(tmp_path: Path) -> None:
+    plain = "background = [[1, 2, 3, 4]]\nsprite = [[5, 6, 7, 8]]\n"
+    path = write(tmp_path, plain)
+    assert mkpalette.build_others(path) == {}
+    before = mkpalette.to_include(mkpalette.build(path))
+    path = write(tmp_path, plain + "night = [[9, 10, 11, 12]]\n")
+    others = mkpalette.build_others(path)
+    assert others == {"night": bytes([9, 10, 11, 12] * 4)}
+    text = mkpalette.to_include(mkpalette.build(path), others)
+    assert text.startswith(before)
+    assert "palette_night:" in text[len(before) :]
+    assert "palette_dusk" not in text
+
+
 def test_include_text_has_label_and_bytes(tmp_path: Path) -> None:
     path = write(tmp_path, "background = [[1, 2, 3, 4]]\nsprite = [[5, 6, 7, 8]]\n")
     text = mkpalette.to_include(mkpalette.build(path))

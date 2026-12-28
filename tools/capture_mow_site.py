@@ -2,13 +2,13 @@
 
 Writes three files into the output folder:
 
-- mow.gif: one whole cycle (mow, hold, grow back), run headless in cynes and sped up.
-  The `pace` byte in the console's memory is set to 1 (the ROM ships with 7), the way
-  tests/test_mow.py does it, and every 16th frame is kept. It ends as it began, so it
-  loops without a jump.
-- mower.png: the mower and its person, built from the sprite tiles, transparent
+- mow.gif: one whole round (mow each section, night, grow back), run headless in cynes
+  and sped up. The `pace` byte in the console's memory is set to 1 (the ROM's own
+  pace is much slower), the way tests/test_mow.py does it, and every
+  16th frame is kept. It ends on the uncut hole it began with, so it loops.
+- mower.png: the small mower and its person, as they walk across the hole, transparent
   around them and turned to face right.
-- mow-preview.png: the mow part way through, 1200x630, the picture a link to
+- mow-preview.png: the finished hole by day, 1200x630, the picture a link to
   mower.html shows in a messaging app.
 
 Usage: python tools/capture_mow_site.py build/mow.nes -o docs/site
@@ -22,19 +22,20 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import mkmower
 from capture_gif import _to_palette_images
 
 ROOT = Path(__file__).resolve().parent.parent
 SYMBOL = re.compile(r'^sym\s+.*?name="(\w+)".*?val=(0x[0-9A-Fa-f]+)', re.MULTILINE)
 KEEP_EVERY = 16
 FRAME_MS = 80
-MOWING, GROWING = 0, 2  # the `state` byte in main.s
-STILL_X, STILL_Y = 168, 120  # ninth lane, half way up: where the still picture is taken
+HOLDING, GROWING, PAUSED, WALKING = 1, 2, 3, 5  # the `state` byte in main.s
+OVERVIEW = 0  # the `view` byte
 
 
-def capture(rom: Path) -> tuple[list[Image.Image], np.ndarray, tuple[int, int]]:
-    """Return one sped-up cycle, a full-colour frame from part way through the mow and
-    where the mower's deck is in that frame."""
+def capture(rom: Path) -> tuple[list[Image.Image], np.ndarray, np.ndarray, tuple[int, int, int]]:
+    """Return one sped-up round, a full-colour frame of the finished hole, a frame of the
+    mower walking and where it is in that frame."""
     from cynes import NES
 
     symbols = {
@@ -48,45 +49,53 @@ def capture(rom: Path) -> tuple[list[Image.Image], np.ndarray, tuple[int, int]]:
         nes[symbols["tick"]] = 1
         return nes
 
-    def where(nes: NES) -> tuple[int, int]:
-        return nes[symbols["mower_x"]], nes[symbols["mower_y"]]
+    def run_until(nes: NES, state: int) -> None:
+        for _ in range(12_000):
+            if (nes[symbols["state"]], nes[symbols["view"]]) == (state, OVERVIEW):
+                return
+            nes.step()
+        raise RuntimeError(f"the round never reached state {state} on the overview")
 
     nes = start()
     frames = [np.array(nes.step())]
     grown = False
-    while not (grown and nes[symbols["state"]] == MOWING):
+    while not (grown and nes[symbols["state"]] == PAUSED):
         if len(frames) > 1000:
-            raise RuntimeError("the cycle did not finish")
+            raise RuntimeError("the round did not finish")
         frames.append(np.array(nes.step(frames=KEEP_EVERY)))
         grown = grown or nes[symbols["state"]] == GROWING
+    frames[-1] = np.array(nes.step(frames=2))  # the daylight colours are written
 
     nes = start()
-    for _ in range(12_000):
-        nes.step()
-        x, y = where(nes)
-        if x == STILL_X and y <= STILL_Y:
-            break
-    else:
-        raise RuntimeError("the mower never reached the spot for the still picture")
+    run_until(nes, WALKING)
+    nes.step(frames=20)
     nes[symbols["pace"]] = 255  # stand still, so memory and picture agree
     nes[symbols["tick"]] = 255
-    still = np.array(nes.step(frames=5))
-    return _to_palette_images(frames, scale=2), still, where(nes)
+    walking = np.array(nes.step(frames=5))
+    deck = nes[symbols["mower_x"]], nes[symbols["mower_y"]]
+    step = (nes[symbols["walk"]] >> 3) & 1
+
+    fast = start()
+    run_until(fast, HOLDING)
+    finished = np.array(fast.step(frames=5))
+    return _to_palette_images(frames, scale=2), finished, walking, (*deck, step)
 
 
-def mower_picture(frame: np.ndarray, deck: tuple[int, int]) -> Image.Image:
-    """The six sprite tiles as the ROM arranges them, coloured as cynes shows them.
+def mower_picture(frame: np.ndarray, deck: tuple[int, int, int]) -> Image.Image:
+    """The mower as the ROM arranges its sprites, coloured as cynes shows them.
 
-    `frame` shows the mower facing up with the centre of its deck at `deck`.
+    `frame` shows it facing up at (x, y), on the walking step given.
     """
-    sheet = np.array(Image.open(ROOT / "roms/mow/assets/sprites.png"))
-    left, top = deck[0] - 8, deck[1] - 8  # sprite_dx and sprite_up in main.s
-    picture = np.zeros((24, 16, 4), dtype=np.uint8)
-    for sprite in range(6):
-        x, y = (sprite % 2) * 8, (sprite // 2) * 8
-        tile = sheet[0:8, (sprite + 1) * 8 : (sprite + 2) * 8]
-        picture[y : y + 8, x : x + 8, :3] = frame[top + y : top + y + 8, left + x : left + x + 8]
-        picture[y : y + 8, x : x + 8, 3] = np.where(tile % 4 == 0, 0, 255)
+    x, y, step = deck
+    tiles, headings = mkmower.frames()
+    left, top, right, bottom = mkmower.boxes()[0]  # facing up
+    picture = np.zeros((bottom - top + 1, right - left + 1, 4), dtype=np.uint8)
+    for dy, tile, _, dx in headings[step]:  # no flips facing up
+        for row in range(8):
+            for column in range(8):
+                if (tiles[tile][row] | tiles[tile][row + 8]) & (0x80 >> column):
+                    px, py = dx + column, dy + row
+                    picture[py - top, px - left] = (*frame[y + py, x + px], 255)
     return Image.fromarray(picture).transpose(Image.Transpose.ROTATE_270)  # clockwise
 
 
@@ -94,7 +103,8 @@ def preview_picture(frame: np.ndarray) -> Image.Image:
     """`frame` at twice size, centred on more rough, 1200x630."""
     picture = Image.fromarray(frame.copy())
     picture = picture.resize((picture.width * 2, picture.height * 2), Image.Resampling.NEAREST)
-    canvas = Image.new("RGB", (1200, 630), picture.getpixel((0, 0)))  # the corner is rough
+    rough = picture.getpixel((0, picture.height - 1))  # the bottom corner is rough
+    canvas = Image.new("RGB", (1200, 630), rough)
     canvas.paste(picture, ((1200 - picture.width) // 2, (630 - picture.height) // 2))
     return canvas
 
@@ -104,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("rom", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True, help="folder to write into")
     args = parser.parse_args(argv)
-    images, still, deck = capture(args.rom)
+    images, finished, walking, deck = capture(args.rom)
     images[0].save(
         args.output / "mow.gif",
         save_all=True,
@@ -113,8 +123,8 @@ def main(argv: list[str] | None = None) -> int:
         loop=0,
         optimize=False,
     )
-    mower_picture(still, deck).save(args.output / "mower.png")
-    preview_picture(still).save(args.output / "mow-preview.png")
+    mower_picture(walking, deck).save(args.output / "mower.png")
+    preview_picture(finished).save(args.output / "mow-preview.png")
     print(
         f"Wrote mow.gif ({len(images) * FRAME_MS / 1000:.0f} s), mower.png and mow-preview.png to {args.output}"
     )
