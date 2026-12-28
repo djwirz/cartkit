@@ -22,17 +22,23 @@ RIGHT, LEFT, DOWN, UP = 0x01, 0x02, 0x04, 0x08
 
 # (buttons held, frames). The ship goes right, up, left and down by the same amounts,
 # so it ends where it began and the GIF loops without a jump. The ship moves one
-# pixel per frame, so 90 frames is 90 pixels. The total is 512 frames: the time the
-# background takes to drift one whole screen, and a multiple of the flame's 16-frame
-# flicker, so neither jumps when the GIF loops.
+# pixel per frame, so 90 frames is 90 pixels. The total is 1024 frames: the time the sky
+# takes to drift one whole screen. The floor (twice as fast) and the flame's 16-frame
+# flicker fit into that a whole number of times, so nothing jumps when the GIF loops.
 DEFAULT_SCRIPT: list[tuple[int, int]] = [
-    (0, 40),
+    (0, 80),
     (RIGHT, 90),
     (UP, 70),
-    (0, 60),
+    (0, 100),
     (LEFT, 90),
     (DOWN, 70),
-    (0, 92),
+    (0, 80),
+    (LEFT, 60),
+    (DOWN, 40),
+    (0, 80),
+    (RIGHT, 60),
+    (UP, 40),
+    (0, 164),
 ]
 
 
@@ -122,12 +128,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("rom", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
+    parser.add_argument("--scale", type=int, default=2, help="pixels per NES pixel (default 2)")
     args = parser.parse_args(argv)
     if not args.rom.is_file():
         print(f"capture_gif: {args.rom} not found (run `make` first)", file=sys.stderr)
         return 1
     try:
-        images = capture(args.rom)
+        images = capture(args.rom, scale=args.scale)
     except CaptureError as error:
         print(f"capture_gif: {error}", file=sys.stderr)
         return 1

@@ -50,7 +50,7 @@ def test_the_world_drifts_when_idle(rom_path: Path) -> None:
 def test_default_script_ends_where_it_began(rom_path: Path) -> None:
     # Right, Up, Left and Down by equal amounts, so the GIF loops without a jump.
     # Two more frames: the picture after the last one kept, which is where the GIF loops to.
-    images = capture_gif.capture(rom_path, [*capture_gif.DEFAULT_SCRIPT, (0, 2)])
+    images = capture_gif.capture(rom_path, [*capture_gif.DEFAULT_SCRIPT, (0, 2)], scale=1)
     assert same(images[0], images[-1])
     assert not same(images[0], images[len(images) // 2])
 
