@@ -2,7 +2,7 @@
 
 Status: Living document · Date: 2026-12-28 · Owner: Dan
 
-How a ROM is laid out in this repo and how it appears on the [site](site/README.md). The decision is [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md). **Slices 1 to 3 of section 7 are built** (the folder move, the manifests and shared rules, the generated site): there is no menu yet. What each ROM does stays in its own spec ([cartkit](spec.md), [mow](mow-spec.md)).
+How a ROM is laid out in this repo and how it appears on the [site](site/README.md). The decision is [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md). **All four slices of section 7 are built.** To add a ROM, follow the checklist in section 3. What each ROM does stays in its own spec ([cartkit](spec.md), [mow](mow-spec.md)).
 
 Items marked **(unverified)** were not checked by running code or against a source.
 
@@ -44,7 +44,7 @@ preview     = "roms/mow/site/mow-preview.png"  # 1200x630, for shared links
 preview_alt = "..."
 css         = "roms/mow/site/theme.css"      # optional
 # search = "..."             # optional: the claude:search description
-# thumb comes with the menu: the small picture there
+thumb       = "roms/mow/site/mow-thumb.png"    # 128x96, the picture in the menu
 
 [site.theme]
 paper = "#8fcd6c"
@@ -70,6 +70,13 @@ link  = "#14532d"
 - **a mock-up of the look, approved by Dan** before it is built.
 
 A custom bottom strip or background (`css`) is optional. Without it the page is flat colour with no moving strip. One style sheet holds every look, so each rule in it starts with `[data-theme=<page name without .html>]`; a test checks this.
+
+### Adding a ROM: checklist
+1. `roms/<name>/src/main.s`, art in `roms/<name>/assets/` ([ADR 0008](adr/0008-asset-formats.md)) and `roms/<name>/rom.toml` with a `description`.
+2. `tests/test_<name>.py` for what it does. Run `make test`.
+3. Only if it has build steps or a recording of its own: `roms/<name>/rom.mk` (the `Makefile` comment lists the variables).
+4. To put it on the site: get a mock-up of the look approved; add `words.html` (with `{{recording}}`), the recording (`make gif ROM=<name>`), a 1200x630 preview and a 128x96 menu picture in `roms/<name>/site/`, then the `[site]` table. `theme.css` is optional.
+5. `make site`, open `build/site/index.html`, and look at the new page, the menu and a research page in the new look, wide and at phone width.
 
 ## 4. Build and test
 
@@ -106,7 +113,7 @@ Dan chose the menu (mock-up, 2026-12-28) over a row of pictures.
 1. **Move cartkit** to `roms/cartkit/` and the header to `shared/`. Done when tests pass and `cartkit.nes` and `mow.nes` are byte-for-byte what they were. Updates `README.md`, `CLAUDE.md`, `docs/dev-loop.md`, `docs/spec.md` and `tools/`. **Built**: both ROMs hashed the same before and after.
 2. **Manifests and shared rules.** `rom.toml` for both, `rom.mk` for `mow`, the `Makefile` finds ROMs, shared tests, CI uploads by pattern. The ROMs stay byte-for-byte the same. **Built**: both ROMs hashed the same before and after.
 3. **Generated site, same look.** The generator reproduces today's pages, toggle included. Pages publishes its output. Done when old and new look the same in a browser. **Built**: at desktop and phone widths the old and new pages had the same text, links, layout and computed styles, apart from renamed classes and the moving strip's momentary position.
-4. **The menu.** Replaces the toggle, `theme.js` stops naming `mower`, and a short "adding a ROM" checklist is added.
+4. **The menu.** Replaces the toggle, `theme.js` stops naming `mower`, and a short "adding a ROM" checklist is added. **Built.**
 
 **Order against the mower's slices** ([mow-spec](mow-spec.md), section 7):
 - Slices 1 and 2 touch files mower work also changes, so each goes in a gap: no mower PR open or about to be.

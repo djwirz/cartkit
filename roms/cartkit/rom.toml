@@ -12,6 +12,7 @@ gif         = "docs/ship.gif"
 gif_alt     = "A small ship flying around a blue sky above a brick floor"
 preview     = "roms/cartkit/site/cartkit-preview.png"
 preview_alt = "A small ship in a blue sky above a brick floor"
+thumb       = "roms/cartkit/site/cartkit-thumb.png"
 css         = "roms/cartkit/site/theme.css"
 search      = "A plain-language page about a homemade program in the NES (Nintendo) game file format that runs in an emulator. It shows a short recording and links to notes on drawing pixel art and on putting it on a real cartridge."
 

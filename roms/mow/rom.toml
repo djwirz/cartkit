@@ -12,6 +12,7 @@ gif         = "roms/mow/site/mow.gif"
 gif_alt     = "Seen from above, a small person pushes a red mower up and down a square of grass, leaving light and dark green stripes, which then grow back"
 preview     = "roms/mow/site/mow-preview.png"
 preview_alt = "Seen from above, a square of grass mowed in light and dark green stripes"
+thumb       = "roms/mow/site/mow-thumb.png"
 css         = "roms/mow/site/theme.css"
 
 [site.theme]
