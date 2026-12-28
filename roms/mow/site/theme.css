@@ -1,0 +1,15 @@
+/* mow's look: the page is a lawn mowed in stripes, and the mower crosses the bottom,
+   leaving a light stripe behind it. */
+[data-theme=mower]{
+  --stripe:#83c261;
+  /* the four greens of the ROM, as the recording shows them */
+  --rough:#083a00; --grass:#087c00; --light:#4cd020;
+  background:var(--paper);
+}
+[data-theme=mower] body{background:repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
+[data-theme=mower] .floor{background:linear-gradient(var(--rough),var(--rough)) bottom/100% 48px no-repeat,repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
+[data-theme=mower] .floor::after{left:-32px;bottom:8px;width:16px;height:32px;background:var(--light);box-shadow:0 8px 0 var(--rough),0 -8px 0 var(--rough);animation:mower-trail 14s linear infinite}
+[data-theme=mower] .floor::before{left:0;bottom:8px;width:48px;height:28px;margin-left:-8px;background:url(mower.png) no-repeat;background-size:48px 28px;z-index:1;animation:mower-drive 14s linear infinite}
+@keyframes mower-trail{from{width:16px}to{width:calc(100% + 48px)}}
+@keyframes mower-drive{from{left:-32px}to{left:100%}}
+@media (prefers-reduced-motion:reduce){[data-theme=mower] .floor::before,[data-theme=mower] .floor::after{animation:none}[data-theme=mower] .floor::before{left:75%}[data-theme=mower] .floor::after{width:calc(75% + 48px)}}

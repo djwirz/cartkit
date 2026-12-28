@@ -25,13 +25,13 @@ def symbols(dbg_text: str) -> dict[str, int]:
     return {m["name"]: int(m["val"], 16) for m in SYM_LINE.finditer(dbg_text)}
 
 
-@pytest.mark.parametrize("name", ["reset", "nmi", "read_controller", "update_sprite", "oam"])
+@pytest.mark.parametrize("name", ["reset", "nmi", "read_controller", "update_ship", "oam"])
 def test_main_labels_are_in_the_symbol_file(symbols: dict[str, int], name: str) -> None:
     assert name in symbols
 
 
 def test_code_labels_are_inside_program_rom(symbols: dict[str, int]) -> None:
-    for name in ("reset", "nmi", "read_controller", "update_sprite"):
+    for name in ("reset", "nmi", "read_controller", "update_ship"):
         assert 0x8000 <= symbols[name] <= 0xFFF9, name
 
 

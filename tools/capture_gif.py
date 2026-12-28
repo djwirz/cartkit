@@ -22,14 +22,15 @@ RIGHT, LEFT, DOWN, UP = 0x01, 0x02, 0x04, 0x08
 
 # (buttons held, frames). The ship goes right, up, left and down by the same amounts,
 # so it ends where it began and the GIF loops without a jump. The ship moves one
-# pixel per frame, so 70 frames is 70 pixels.
+# pixel per frame, so 70 frames is 70 pixels. The last pause makes the total 288 frames, a
+# multiple of the flame's 16-frame flicker, so the flame does not jump either.
 DEFAULT_SCRIPT: list[tuple[int, int]] = [
     (0, 20),
     (RIGHT, 70),
     (UP, 50),
     (LEFT, 70),
     (DOWN, 50),
-    (0, 20),
+    (0, 28),
 ]
 
 

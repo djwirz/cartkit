@@ -1,8 +1,10 @@
 # cartkit
 
+**[See it on the website →](https://djwirz.github.io/cartkit/)** What this is in plain language, with recordings. No programming needed.
+
 A from-scratch dev loop for the Nintendo Entertainment System: write 6502 assembly, run `make`, and a ROM boots in an emulator within seconds. CI builds the ROM on every pull request and runs it headless to check that a sprite moves when a button is pressed.
 
-![A small ship flying over a brick floor](docs/ship.gif)
+[![A small ship flying over a brick floor](docs/ship.gif)](https://djwirz.github.io/cartkit/)
 
 *Played by `make gif` in the headless `cynes` emulator, not in Mesen; colours may differ slightly from Mesen's palette.*
 
@@ -13,6 +15,7 @@ make          # build every ROM: build/cartkit.nes and build/mow.nes
 make run      # build, then open the ROM in Mesen (set MESEN, see docs/dev-loop.md)
 make watch    # rebuild and reopen in Mesen whenever a source or asset file changes
 make gif      # re-record docs/ship.gif from the ROM (after changing the ROM)
+make site     # write the website to build/site/
 make test     # build, then ruff and pytest (tool unit tests, ROM header, size and tile data, symbols, and headless runs of the ROM)
 make clean
 ```
@@ -32,7 +35,7 @@ make watch ROM=mow
 A whole round takes just under ten minutes, and the controller does nothing.
 
 ## In plain language
-[`docs/site/`](docs/site/) is a [small website](https://djwirz.github.io/cartkit/) for people who do not program: what this is, the recording, and two pages of research (checked 2026-12-18) on [ways to draw the art](https://djwirz.github.io/cartkit/art.html) and [ways to put it on a real cartridge](https://djwirz.github.io/cartkit/cartridge.html). None of the cartridge options has been tried.
+There is a [small website](https://djwirz.github.io/cartkit/) for people who do not program, built by `make site` from the ROMs' manifests and [`docs/site/`](docs/site/): what this is, the recording, and two pages of research (checked 2026-12-18) on [ways to draw the art](https://djwirz.github.io/cartkit/art.html) and [ways to put it on a real cartridge](https://djwirz.github.io/cartkit/cartridge.html). None of the cartridge options has been tried.
 
 ## Getting started
 You need cc65 (provides `ca65` and `ld65`), make and [uv](https://docs.astral.sh/uv/). The Python tools and tests use Python 3.12 (`requires-python` is `>=3.12,<3.13`; uv fetches it).

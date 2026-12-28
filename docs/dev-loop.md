@@ -19,8 +19,9 @@ edit a .s file, a PNG or a palettes.toml under roms/ (or shared/header.s)
 | `make` | Builds every ROM (each folder in `roms/` with a `rom.toml`, [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md)) and its symbol file: `build/cartkit.nes`, `build/mow.nes`. |
 | `make run` | Builds, then opens the ROM in a fresh Mesen, replacing the one `make run` started before. |
 | `make watch` | Runs `make run` whenever something under `shared`, `cfg`, `tools` or `roms` changes. `ROM=mow` picks the second ROM, here and for `make run`. A build error is printed and the running Mesen is left alone until the next good save. |
-| `make test` | Builds, then ruff and pytest (tool tests, ROM file checks, headless runs of the ROM, symbol checks). This is what CI runs. |
-| `make gif` | Re-records one ROM's committed recording: `docs/ship.gif`, or with `ROM=mow` the mower pictures in `docs/site/`. |
+| `make test` | Builds, writes the site, then ruff and pytest (tool tests, ROM file checks, headless runs of the ROM, symbol checks). This is what CI runs. |
+| `make gif` | Re-records one ROM's committed recording: `docs/ship.gif`, or with `ROM=mow` the mower pictures in `roms/mow/site/`. |
+| `make site` | Writes the website to `build/site/` from the ROM manifests and `docs/site/`. |
 | `make clean` | Removes `build/`. |
 
 ### How long it takes (in words, on this machine)
@@ -55,7 +56,7 @@ This is a plain file Homebrew does not know about; `brew cleanup` or a reinstall
 
 ## Debug symbols
 
-`ca65 -g` puts debug information in each object file and `ld65 --dbgfile build/cartkit.dbg` writes it out. Mesen imports a `.dbg` file that sits next to the ROM with the same name (`build/cartkit.dbg` beside `build/cartkit.nes`); the option is on by default. Checked by running, without opening a window: a Lua script in Mesen's headless mode found the labels `oam` (at `$0200`), `nmi`, `reset` and `update_sprite`; with the same ROM and no `.dbg` it found none.
+`ca65 -g` puts debug information in each object file and `ld65 --dbgfile build/cartkit.dbg` writes it out. Mesen imports a `.dbg` file that sits next to the ROM with the same name (`build/cartkit.dbg` beside `build/cartkit.nes`); the option is on by default. Checked by running, without opening a window: a Lua script in Mesen's headless mode found the labels `oam` (at `$0200`), `nmi`, `reset` and `update_ship`; with the same ROM and no `.dbg` it found none.
 
 **(Unverified: not looked at by eye.)** The debugger's disassembly should show those names and offer `roms/cartkit/src/main.s` as source, found by walking up from `build/` to the repo root. Menu names (the debugger and the tile or CHR viewer live under Mesen's Debug menu, as far as I know) were not checked.
 

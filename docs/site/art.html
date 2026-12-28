@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{theme}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,7 @@
 <script src="theme.js"></script>
 </head>
 <body>
-<nav aria-label="Pages"><a href="index.html">The project</a><a href="art.html" aria-current="page">Drawing the art</a><a href="cartridge.html">Real cartridges</a><a class="switch needs-js ship-only" href="art.html?theme=mower">Mower version</a><a class="switch needs-js mower-only" href="art.html" data-plain>Spaceship version</a></nav>
+{{nav}}
 <main>
 <h1>Drawing the art</h1>
 <p class="lede">How could the pictures in this project be made better? Here are the options.</p>
@@ -81,7 +81,7 @@
 <li>Some search results, such as a Pixelorama 1.1.10 bug fix post, were not opened in full.</li>
 </ul>
 <h2>Words used here</h2>
-<dl class="words"><dt>Pixel art</dt><dd>Pictures drawn dot by dot.</dd><dt>Tile</dt><dd>A small 8 by 8 square. Bigger pictures are made of several.</dd><dt>Sprite</dt><dd>A tile that can move around, such as the <span class="ship-only">ship</span><span class="mower-only">mower</span>.</dd><dt>Palette</dt><dd>A short list of the colours a picture may use.</dd><dt>PNG</dt><dd>A common picture file type.</dd><dt>Emulator</dt><dd>A program that imitates the console.</dd><dt>Licence</dt><dd>The permission that says what you may do with someone's work.</dd></dl>
+<dl class="words"><dt>Pixel art</dt><dd>Pictures drawn dot by dot.</dd><dt>Tile</dt><dd>A small 8 by 8 square. Bigger pictures are made of several.</dd><dt>Sprite</dt><dd>A tile that can move around, such as the <span class="only-index">ship</span><span class="only-mower">mower</span>.</dd><dt>Palette</dt><dd>A short list of the colours a picture may use.</dd><dt>PNG</dt><dd>A common picture file type.</dd><dt>Emulator</dt><dd>A program that imitates the console.</dd><dt>Licence</dt><dd>The permission that says what you may do with someone's work.</dd></dl>
 <h2 id="sources">Sources</h2>
 <p>Read on 2026-12-18. The note after each link says how far to trust it.</p>
 <h3>Console limits (NESdev wiki)</h3>

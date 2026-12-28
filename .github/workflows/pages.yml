@@ -1,10 +1,11 @@
 name: Pages
 
-# Publishes the plain-language site in docs/site/ (not the ROM) to GitHub Pages.
+# Publishes the plain-language site (not the ROMs) to GitHub Pages: tools/mksite.py writes
+# it from the ROM manifests and docs/site/.
 on:
   push:
     branches: [main]
-    paths: [docs/site/**, docs/ship.gif, .github/workflows/pages.yml]
+    paths: [docs/site/**, docs/ship.gif, roms/**, tools/mksite.py, pyproject.toml, uv.lock, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -29,8 +30,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # -L copies ship.gif itself, not the link to it.
-      - run: cp -RL docs/site _site && rm _site/README.md
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv run --locked --no-dev python tools/mksite.py -o _site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
