@@ -1,14 +1,14 @@
 # Palettes for the mow ROM (format: ADR 0008). Colour numbers are NES master palette
 # entries; the names are descriptive only.
 
-# All four background palettes share colour 0 (the rough), 1 (the light stripe) and 2
-# (the dark stripe), so grass looks the same in every 16x16 area. Only colour 3 differs:
-# the feature that area can hold (tools/mkcourse.py picks the palette).
+# The shorter the grass, the lighter. All four background palettes share colour 0 (the
+# rough), 1 (dark fairway) and 2 (light fairway, and the green's dark stripe). Only colour
+# 3 differs: what that 16x16 area can hold (tools/mkcourse.py picks the palette).
 background = [
-    [0x09, 0x2A, 0x1A, 0x29],  # grass only
-    [0x09, 0x2A, 0x1A, 0x38],  # sand
-    [0x09, 0x2A, 0x1A, 0x12],  # water
-    [0x09, 0x2A, 0x1A, 0x08],  # trees
+    [0x09, 0x1A, 0x2A, 0x3A],  # grass, with the pale green of the putting green
+    [0x09, 0x1A, 0x2A, 0x38],  # sand
+    [0x09, 0x1A, 0x2A, 0x12],  # water
+    [0x09, 0x1A, 0x2A, 0x08],  # trees
 ]
 
 sprite = [

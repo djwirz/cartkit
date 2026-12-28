@@ -2,6 +2,7 @@
 ignores the controller, changes the grass behind it, lets it grow back, does it all
 again and keeps its tile queue bounded."""
 
+import itertools
 import re
 from pathlib import Path
 
@@ -18,9 +19,13 @@ SYM_LINE = re.compile(
     r'^sym\s+.*?name="(?P<name>[^"]+)".*?val=(?P<val>0x[0-9A-Fa-f]+)', re.MULTILINE
 )
 
-COURSE = mkcourse.build(ROOT / "roms" / "mow" / "assets" / "course.txt")
-# Screen tiles (row, column) that hold grass, and so can be mowed.
-GRASS = [divmod(n, 32) for n, tile in enumerate(COURSE.tiles) if 1 <= tile < 6]
+COURSE_TXT = ROOT / "roms" / "mow" / "assets" / "course.txt"
+COURSE = mkcourse.build(COURSE_TXT)
+LINES = mkcourse.parse(COURSE_TXT.read_text())
+# Screen tiles (row, column) that hold grass, of either height, and so can be mowed.
+UNCUT = range(mkcourse.UNCUT, mkcourse.LIGHT)
+GRASS = [divmod(n, 32) for n, tile in enumerate(COURSE.tiles) if tile in UNCUT]
+WATER = {(r, c) for r in range(30) for c in range(32) if LINES[r][c] == "w"}
 FIRST_LANE = (COURSE.start_x - 8) // 8  # left tile column of the first lane
 QUEUE_MAX_BYTES = 16 * 3
 MOWING, HOLDING, GROWING = 0, 1, 2
@@ -76,12 +81,22 @@ def two_cycles(symbols: dict[str, int]) -> dict:
     """Two whole mows and regrowths with the speed byte raised, watched every frame."""
     nes = boot()
     seen: dict = {"boot": nes.step().copy(), "holds": [], "regrown": [], "wrapped": 0}
+    seen["wet"], seen["highest"] = set(), 240
     nes[symbols["pace"]] = 1
     nes[symbols["tick"]] = 1
     state = MOWING
     for _ in range(12_000):
         frame = nes.step()
         previous, state = state, nes[symbols["state"]]
+        if state == MOWING:
+            x, y = position(nes, symbols)
+            seen["highest"] = min(seen["highest"], y)
+            # The mower's picture: 16 wide, from 8 above its position to 15 below.
+            seen["wet"] |= WATER & {
+                (row, column)
+                for row in range((y - 8) // 8, (y + 15) // 8 + 1)
+                for column in range((x - 8) // 8, (x + 7) // 8 + 1)
+            }
         if nes[symbols["mower_y"]] >= 128:
             # Near the bottom edge, no sprite may come out at the top of the screen.
             seen["wrapped"] += sum(y < 128 for y in sprite_ys(nes, symbols))
@@ -127,7 +142,8 @@ def test_the_grass_behind_the_mower_changes(symbols: dict[str, int]) -> None:
     while nes[symbols["mower_x"]] < COURSE.start_x + 16:  # until it is in the next lane
         nes.step()
     after = nes.step(frames=2)
-    first_lane = {(row, column) for row, column in GRASS if lane_of(column) == 0}
+    near_shore = [(row, column) for row, column in GRASS if LINES[row][column] == "g"]
+    first_lane = {(row, column) for row, column in near_shore if lane_of(column) == 0}
     mower_free = {cell for cell in changed(before, after) if lane_of(cell[1]) != 1}
     assert mower_free == first_lane
 
@@ -138,17 +154,28 @@ def test_a_whole_mow_changes_every_grass_tile_and_nothing_else(two_cycles: dict)
 
 def test_neighbouring_lanes_are_mowed_in_alternating_tones(two_cycles: dict) -> None:
     mowed = two_cycles["holds"][0]
-    tones: dict[int, set[tuple[int, ...]]] = {}
-    for (row, column), number in zip(
-        (divmod(n, 32) for n in range(960)), COURSE.tiles, strict=True
-    ):
-        if number == 1 and not (row in (5, 6) and column == COURSE.flag_x // 8):
-            colours = {tuple(int(v) for v in p) for p in tile(mowed, row, column).reshape(-1, 3)}
-            tones.setdefault(lane_of(column), set()).update(colours)
-    assert all(len(colours) == 1 for colours in tones.values()), "one flat tone per lane"
-    lanes = sorted(tones)
-    assert tones[lanes[0]] != tones[lanes[1]]
-    assert [tones[n] for n in lanes] == [tones[lanes[n % 2]] for n in range(len(lanes))]
+    flag = (COURSE.flag_y // 8, COURSE.flag_x // 8)
+    seen = []
+    for full_tile in (mkcourse.UNCUT, mkcourse.UNCUT_GREEN):
+        tones: dict[int, set[tuple[int, ...]]] = {}
+        for n, number in enumerate(COURSE.tiles):
+            row, column = divmod(n, 32)
+            near_flag = column == flag[1] and abs(row - flag[0]) <= 1
+            if number == full_tile and not near_flag:
+                pixels = tile(mowed, row, column).reshape(-1, 3)
+                tones.setdefault(lane_of(column), set()).update(tuple(map(int, p)) for p in pixels)
+        assert all(len(colours) == 1 for colours in tones.values()), "one flat tone per lane"
+        lanes = sorted(tones)
+        assert tones[lanes[0]] != tones[lanes[1]]
+        assert all(tones[a] != tones[b] for a, b in itertools.pairwise(lanes))
+        seen.append(set().union(*tones.values()))
+    brightness = [sum(sum(colour) for colour in s) / len(s) for s in seen]
+    assert brightness[1] > brightness[0], "the shorter grass of the green is lighter"
+
+
+def test_the_mower_reaches_the_green_without_crossing_water(two_cycles: dict) -> None:
+    assert two_cycles["highest"] < 8 * 8, "it mows up on the island"
+    assert two_cycles["wet"] == set()
 
 
 def test_the_mower_is_off_screen_while_the_stripes_hold(two_cycles: dict) -> None:

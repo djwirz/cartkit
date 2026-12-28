@@ -1,4 +1,4 @@
-"""Tests for tools/mkcourse.py, the golf hole drawing to ROM data (ADR 0013)."""
+"""Tests for tools/mkcourse.py, the golf hole drawing to ROM data (ADR 0013, 0015)."""
 
 from pathlib import Path
 
@@ -18,6 +18,36 @@ def drawing(*marks: tuple[int, int, str]) -> list[str]:
     for row, column, char in marks:
         cells[row][column] = char
     return ["".join(row) for row in cells]
+
+
+def island(bridge: str = "cc") -> list[str]:
+    """Fairway below, green above, water between with the given bridge across it."""
+    cells = [["."] * 32 for _ in range(30)]
+    for row in range(4, 8):
+        cells[row][12:16] = "GGGG"
+    for row in range(10, 14):
+        cells[row] = ["w"] * 32
+        cells[row][14 : 14 + len(bridge)] = bridge
+    for row in range(18, 22):
+        cells[row][12:16] = "gggg"
+    return ["".join(row) for row in cells]
+
+
+def test_the_route_mows_the_fairway_then_crosses_the_bridge_to_the_green() -> None:
+    legs = mkcourse.route(island())
+    cutting = [code for code, _ in legs if code in (mkcourse.UP, mkcourse.DOWN)]
+    assert cutting == [mkcourse.UP, mkcourse.DOWN] * 2
+    assert (mkcourse.RIGHT | mkcourse.TRAVEL, 16) in legs  # over to the bridge
+
+
+def test_the_way_to_the_green_must_be_a_bridge() -> None:
+    with pytest.raises(mkcourse.CourseError, match="bridge"):
+        mkcourse.route(island(bridge="ww"))
+
+
+def test_the_green_cannot_share_an_area_with_water() -> None:
+    with pytest.raises(mkcourse.CourseError, match="cannot share"):
+        mkcourse.attribute_table(drawing((2, 2, "G"), (3, 3, "w")))
 
 
 def test_the_real_hole_builds() -> None:
@@ -54,7 +84,12 @@ def test_a_lopsided_tree_is_refused() -> None:
 
 def test_the_route_goes_up_across_and_back_off_the_bottom() -> None:
     legs = mkcourse.route(drawing())
-    assert legs == [(mkcourse.UP, 255 - 72), (mkcourse.RIGHT, 16), (mkcourse.DOWN, 255 - 72)]
+    assert legs == [
+        (mkcourse.UP, 255 - 79),  # to just past the top of the grass
+        (mkcourse.RIGHT | mkcourse.TRAVEL, 16),
+        (mkcourse.DOWN, 112 - 79),  # to just past the bottom of the grass
+        (mkcourse.DOWN | mkcourse.TRAVEL, 255 - 112),  # and drive off
+    ]
 
 
 def test_a_route_through_water_is_refused() -> None:
