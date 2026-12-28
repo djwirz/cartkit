@@ -3,8 +3,8 @@
 They assert what a player would see change (the ship exists, it moves the way the
 d-pad says, it stays on screen), with ranges and signs, never exact pixels or timing
 (ADR 0007). Colours are not hard-coded. What is sprite and what is background is found
-by switching sprites off for a frame and comparing: the flame shares the bricks' colours,
-so the ship cannot be found by colour.
+by switching one of them off for a frame: the ship shares white with the clouds and the
+flame shares the bricks' colours, so neither can be found by colour.
 """
 
 from dataclasses import dataclass
@@ -25,6 +25,7 @@ from cynes import (
 PPUMASK = 0x2001
 SPRITES_ON = 0b00011110
 SPRITES_OFF = 0b00001010
+BACKGROUND_OFF = 0b00010100
 
 # The shadow sprite table sits at $0200 (cfg/nrom.cfg, ADR 0009). Sprite 0 is the top
 # left of the ship; Y is the first of its four bytes, X the fourth.
@@ -56,18 +57,24 @@ class Game:
     def look(self) -> np.ndarray:
         return self.hold(0, 1)
 
-    def sprite_pixels(self, frame: np.ndarray) -> np.ndarray:
-        """Which pixels of `frame` are sprites. Steps one frame to see behind them.
-
-        The background does not move in this ROM yet, so the next frame's is the same.
-        """
-        self.nes[PPUMASK] = SPRITES_OFF
-        behind = np.array(self.nes.step(frames=1))
+    def only(self, mask: int) -> np.ndarray:
+        """One frame drawn with only the sprites or only the background (a PPUMASK value)."""
+        self.nes[PPUMASK] = mask
+        frame = np.array(self.nes.step(frames=1))
         self.nes[PPUMASK] = SPRITES_ON
-        return (frame != behind).any(axis=2)
+        return frame
 
-    def sprite_box(self, frame: np.ndarray) -> Box | None:
-        ys, xs = np.nonzero(self.sprite_pixels(frame))
+    def background(self) -> np.ndarray:
+        return self.only(SPRITES_OFF)
+
+    def sprite_box(self) -> Box | None:
+        """The box around every sprite pixel. Steps one frame.
+
+        With the background off, everything that is not the backdrop colour is a sprite.
+        """
+        frame = self.only(BACKGROUND_OFF)
+        backdrop = frame[FRAME_H - 1, 0]  # no sprite ever reaches the bottom line
+        ys, xs = np.nonzero((frame != backdrop).any(axis=2))
         if len(xs) == 0:
             return None
         return Box(int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
@@ -85,27 +92,34 @@ def game(rom_path: Path) -> Game:
 
 
 def test_ship_is_on_screen_at_the_start(game: Game) -> None:
-    box = game.sprite_box(game.look())
+    box = game.sprite_box()
     assert box is not None
     assert 0 <= box.left <= box.right < FRAME_W
     assert 0 <= box.top <= box.bottom < FLOOR_TOP
 
 
 def test_ship_and_flame_are_bigger_than_one_tile(game: Game) -> None:
-    box = game.sprite_box(game.look())
+    box = game.sprite_box()
     assert box is not None
     assert box.right - box.left >= 16, "expected a 16-pixel ship with a flame behind it"
     assert box.bottom - box.top >= 8
 
 
-def test_background_floor_is_drawn_below_the_ship(game: Game) -> None:
-    frame = game.look()
-    sprite = game.sprite_pixels(frame)
+def test_sky_hills_and_floor_are_drawn(game: Game) -> None:
+    frame = game.background()
     backdrop = frame[0, 0]
-    floor = (frame != backdrop).any(axis=2) & ~sprite
-    ys, _ = np.nonzero(floor)
-    assert len(ys) > 0, "no background pixels besides the backdrop"
-    assert ys.min() >= FLOOR_TOP, "background tiles appear above the floor rows"
+    drawn = (frame != backdrop).any(axis=2)
+    assert drawn[: FRAME_H // 2].any(), "no clouds in the upper sky"
+    assert not drawn[: FRAME_H // 2].all(axis=1).any(), "clouds should leave sky between them"
+    hills = drawn[FLOOR_TOP - 16 : FLOOR_TOP]
+    assert hills[-1].all(), "the hills should meet the floor all the way across"
+    assert drawn[FLOOR_TOP : FLOOR_TOP + 16].mean() > 0.5, "no floor"
+
+
+def test_the_background_holds_still(game: Game) -> None:
+    before = game.background()
+    game.hold(NES_INPUT_RIGHT, HOLD)
+    assert (game.background() == before).all()
 
 
 def test_flame_flickers_and_the_ship_holds_still(game: Game) -> None:
@@ -120,8 +134,9 @@ def test_flame_flickers_and_the_ship_holds_still(game: Game) -> None:
 
 
 def test_nothing_moves_when_no_button_is_held(game: Game) -> None:
-    before = game.sprite_box(game.look())
-    after = game.sprite_box(game.hold(0, HOLD))
+    before = game.sprite_box()
+    game.hold(0, HOLD)
+    after = game.sprite_box()
     assert before is not None and after is not None
     # The nose and the height: the flame behind the ship changes length.
     assert (before.right, before.top, before.bottom) == (after.right, after.top, after.bottom)
@@ -138,8 +153,10 @@ def test_nothing_moves_when_no_button_is_held(game: Game) -> None:
     ids=["right", "left", "down", "up"],
 )
 def test_dpad_moves_the_ship_that_way(game: Game, button: int, dx: int, dy: int) -> None:
-    before = game.sprite_box(game.look())
-    after = game.sprite_box(game.hold(button, HOLD))
+    before = game.sprite_box()
+    game.hold(button, HOLD)
+    game.nes.controller = 0
+    after = game.sprite_box()
     assert before is not None and after is not None
     moved_x, moved_y = after.right - before.right, after.top - before.top
     along, across = (moved_x, moved_y) if dx else (moved_y, moved_x)
@@ -163,8 +180,9 @@ def test_ship_stops_when_the_button_is_released(game: Game) -> None:
     ids=["right", "left", "down", "up"],
 )
 def test_ship_stays_on_screen_and_above_the_floor(game: Game, button: int) -> None:
-    start = game.sprite_box(game.look())
-    box = game.sprite_box(game.hold(button, LONG_HOLD))
+    start = game.sprite_box()
+    game.hold(button, LONG_HOLD)
+    box = game.sprite_box()
     assert start is not None and box is not None, "the ship left the screen"
     # Fully visible: a sprite that wrapped round an edge would show as a sliver, or
     # stretch the box across the screen.
