@@ -2,7 +2,7 @@
 
 Status: Living document (PR #1 merged; updated in slices 1-4) · Date: 2026-12-15 · Owner: Dan
 
-This spec is for the first ROM. The second, a self-driving golf course mower, has its own: [mow-spec.md](mow-spec.md).
+This spec is for the first ROM. The second, a self-driving golf course mower, has its own: [mow-spec.md](mow-spec.md). How ROMs are laid out from here on, and how they appear on the site: [roms-spec.md](roms-spec.md).
 
 Items marked **(unverified)** come from memory or a quick read, not from a check against current docs or a run on this machine. The last section lists them.
 
