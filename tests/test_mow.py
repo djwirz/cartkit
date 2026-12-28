@@ -48,8 +48,9 @@ MOWER_SPRITES = max(len(s) for scale in (1, 2) for s in mkmower.frames(scale=sca
 BOXES = mkmower.boxes(scale=2)
 SMALL_BOXES = mkmower.boxes()
 
-# Two whole cycles are run frame by frame, which takes longer than the usual limit.
-pytestmark = pytest.mark.timeout(120)
+# Two whole cycles are run frame by frame: about 45 s on a quiet Mac, nearly all of it
+# emulation. The same room for a busy machine as the usual limit gives (pyproject.toml).
+pytestmark = pytest.mark.timeout(600)
 
 
 def read_symbols() -> dict[str, int]:
