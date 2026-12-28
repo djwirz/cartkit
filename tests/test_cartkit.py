@@ -116,16 +116,39 @@ def test_sky_hills_and_floor_are_drawn(game: Game) -> None:
     assert drawn[FLOOR_TOP : FLOOR_TOP + 16].mean() > 0.5, "no floor"
 
 
-def test_the_background_holds_still(game: Game) -> None:
+def drift(before: np.ndarray, after: np.ndarray) -> int | None:
+    """How far left `before` was moved, wrapping round, to give `after`. None if it wasn't."""
+    for shift in range(FRAME_W):
+        if (np.roll(before, -shift, axis=1) == after).all():
+            return shift
+    return None
+
+
+def test_the_background_drifts_left_with_no_button_held(game: Game) -> None:
     before = game.background()
-    game.hold(NES_INPUT_RIGHT, HOLD)
-    assert (game.background() == before).all()
+    ship = game.ship_corner()
+    game.hold(0, 100)
+    moved = drift(before, game.background())
+    assert moved is not None and 30 <= moved <= 70, f"drifted {moved} pixels in 100 frames"
+    assert game.ship_corner() == ship
+
+
+def test_the_drift_wraps_round_without_a_seam(game: Game) -> None:
+    before = game.background()
+    # Look at every stretch of the way, past the 512 frames a whole screen takes. Each
+    # picture must be the first one shifted sideways, so nothing new or torn comes in.
+    moved = []
+    for _ in range(12):
+        game.hold(0, 50)
+        moved.append(drift(before, game.background()))
+    assert None not in moved, f"a picture was not the first one shifted: {moved}"
+    assert any(later < earlier for earlier, later in zip(moved, moved[1:])), "never wrapped"
 
 
 def test_flame_flickers_and_the_ship_holds_still(game: Game) -> None:
     corner = game.ship_corner()
     x, y = corner
-    frames = [game.look() for _ in range(32)]
+    frames = [game.only(BACKGROUND_OFF) for _ in range(32)]
     ships = [f[y : y + 16, x : x + 16] for f in frames]
     flames = [f[y : y + 16, x - 8 : x] for f in frames]
     assert game.ship_corner() == corner
