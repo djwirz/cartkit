@@ -50,23 +50,28 @@ def _cut(grid: list[list[int]]) -> list[tuple[int, int, tuple]]:
     """(top, left, pixels) of the 8x8 tiles that show a layer, at the grid alignment
     that needs fewest."""
     size = len(grid)
+    drawn = [(y, x) for y, row in enumerate(grid) for x, v in enumerate(row) if v]
 
-    def tiles(oy: int, ox: int) -> list:
-        out = []
-        for top in range(oy - 8, size, 8):
-            for left in range(ox - 8, size, 8):
-                pixels = tuple(
-                    tuple(
-                        grid[y][x] if 0 <= y < size and 0 <= x < size else 0
-                        for x in range(left, left + 8)
-                    )
-                    for y in range(top, top + 8)
+    def corners(alignment: tuple[int, int]) -> set[tuple[int, int]]:
+        """(top, left) of the tiles with something in them, for a grid starting there."""
+        oy, ox = alignment
+        return {((y - oy) // 8 * 8 + oy, (x - ox) // 8 * 8 + ox) for y, x in drawn}
+
+    best = min(((oy, ox) for oy in range(8) for ox in range(8)), key=lambda a: len(corners(a)))
+    return [
+        (
+            top,
+            left,
+            tuple(
+                tuple(
+                    grid[y][x] if 0 <= y < size and 0 <= x < size else 0
+                    for x in range(left, left + 8)
                 )
-                if any(any(row) for row in pixels):
-                    out.append((top, left, pixels))
-        return out
-
-    return min((tiles(oy, ox) for oy in range(8) for ox in range(8)), key=len)
+                for y in range(top, top + 8)
+            ),
+        )
+        for top, left in sorted(corners(best))
+    ]
 
 
 def _flip(dy: int, dx: int, flip: int) -> tuple[int, int]:

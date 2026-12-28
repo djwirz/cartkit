@@ -9,8 +9,9 @@ import capture_mow_site
 
 ROM = Path(__file__).resolve().parent.parent / "build" / "mow.nes"
 
-# A whole round is played, which takes longer than the usual limit.
-pytestmark = pytest.mark.timeout(120)
+# A whole round is played: about 30 s on a quiet Mac. The same room for a busy machine
+# as the usual limit gives (pyproject.toml).
+pytestmark = pytest.mark.timeout(600)
 
 
 def test_the_pictures_are_written(tmp_path: Path) -> None:

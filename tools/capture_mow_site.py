@@ -76,10 +76,13 @@ def capture(rom: Path) -> tuple:
         tags.append((nes[symbols["state"]], nes[symbols["view"]]))
         grown = grown or nes[symbols["state"]] == GROWING
     frames[-1] = np.array(nes.step(frames=2))  # the daylight colours are written
-    stills = {}
-    for name, (tag, through) in STILLS.items():
+
+    def part_way(tag: tuple[int, int], through: float) -> np.ndarray:
         stretch = [n for n, t in enumerate(tags) if t == tag]
-        stills[name] = frames[stretch[int(len(stretch) * through)]]
+        return frames[stretch[int(len(stretch) * through)]]
+
+    stills = {name: part_way(*where) for name, where in STILLS.items()}
+    finished = part_way((HOLDING, OVERVIEW), 0.5)  # the hole, mowed, still by day
 
     nes = start()
     run_until(nes, WALKING)
@@ -89,10 +92,6 @@ def capture(rom: Path) -> tuple:
     walking = np.array(nes.step(frames=5))
     deck = nes[symbols["mower_x"]], nes[symbols["mower_y"]]
     step = (nes[symbols["walk"]] >> 3) & 1
-
-    fast = start()
-    run_until(fast, HOLDING)
-    finished = np.array(fast.step(frames=5))
     return _to_palette_images(frames, scale=2), stills, finished, walking, (*deck, step)
 
 

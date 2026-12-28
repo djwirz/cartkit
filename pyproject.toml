@@ -30,5 +30,7 @@ src = ["tools", "tests"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tools"]
-# A hung ROM or tool must not hold a CI runner (ADR 0007).
-timeout = 30
+# A hung ROM or tool must not hold a CI runner (ADR 0007). This stops hangs, it is not a
+# speed check: a busy Mac has run tests more than ten times slower than a quiet one. The
+# slowest test under this limit takes about 6 s on a quiet Mac.
+timeout = 120
