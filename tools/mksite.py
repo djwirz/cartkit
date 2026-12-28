@@ -36,7 +36,7 @@ RESEARCH = [
     ),
 ]
 KEYS = ("label", "order", "page", "title", "summary", "words", "gif", "gif_alt", "preview")
-KEYS += ("preview_alt", "theme")
+KEYS += ("preview_alt", "thumb", "theme")
 COLOURS = ("paper", "card", "ink", "soft", "line", "link")
 FONTS = (
     "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700"
@@ -92,17 +92,39 @@ def _themed(page: str, rom: Rom, default: Rom) -> str:
     return page if rom is default else f"{page}?theme={rom.theme}"
 
 
-def _next(rom: Rom, roms: list[Rom]) -> Rom:
-    return roms[(roms.index(rom) + 1) % len(roms)]
+def _menu(roms: list[Rom], here: Rom | None) -> str:
+    """The ROM menu, a <details> so that it opens without JavaScript. Its links go to each
+    ROM's own page; on the research pages (`here` is None) theme.js changes the look instead."""
+    shown = here or roms[0]
+    if here:
+        name = html.escape(here.site["label"])
+    else:  # every name, and the style sheet shows the one for the look
+        name = "".join(
+            f'<span class="only-{rom.theme}">{html.escape(rom.site["label"])}</span>'
+            for rom in roms
+        )
+    items = []
+    for rom in roms:
+        current = f' aria-current="{"page" if here else "true"}"' if rom is shown else ""
+        pick = "" if here else f' data-pick="{rom.theme}"'
+        items.append(
+            f'<li><a class="pick" href="{rom.site["page"]}"{pick}{current}>'
+            f'<img src="{Path(rom.site["thumb"]).name}" width="64" height="48" alt="">'
+            f"<span>{html.escape(rom.site['label'])}</span></a></li>"
+        )
+    return (
+        f'<details class="menu"><summary>ROM: <b>{name}</b> <span aria-hidden="true">&#9662;</span>'
+        f"</summary><ul>{''.join(items)}</ul></details>"
+    )
 
 
-def _nav(current: str, links: list[tuple[str, str, str]], switches: list[str]) -> str:
+def _nav(current: str, links: list[tuple[str, str, str]], menu: str) -> str:
     """`links` are (page name, href, text)."""
     parts = [
         f'<a href="{href}"{' aria-current="page"' if page == current else ""}>{text}</a>'
         for page, href, text in links
     ]
-    return f'<nav aria-label="Pages">{"".join(parts + switches)}</nav>'
+    return f'<nav aria-label="Pages">{"".join(parts)}{menu}</nav>'
 
 
 def rom_page(rom: Rom, roms: list[Rom], words: str, size: tuple[int, int]) -> str:
@@ -112,10 +134,6 @@ def rom_page(rom: Rom, roms: list[Rom], words: str, size: tuple[int, int]) -> st
     preview = SITE_URL + Path(site["preview"]).name
     links = [(page, page, "The project")]
     links += [(file, _themed(file, rom, default), text) for file, text, _, _ in RESEARCH]
-    switches = []
-    if len(roms) > 1:
-        other = _next(rom, roms).site
-        switches = [f'<a class="switch" href="{other["page"]}">{e(other["label"])} version</a>']
     meta = [("name", "description", site["summary"])]
     if "search" in site:
         meta.append(("name", "claude:search", site["search"]))
@@ -147,7 +165,7 @@ def rom_page(rom: Rom, roms: list[Rom], words: str, size: tuple[int, int]) -> st
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-{_nav(page, links, switches)}
+{_nav(page, links, _menu(roms, rom))}
 <main>
 {words.replace("{{recording}}", image)}<h2>Read more</h2>
 <div class="cards">
@@ -162,23 +180,16 @@ def rom_page(rom: Rom, roms: list[Rom], words: str, size: tuple[int, int]) -> st
 
 
 def research_page(file: str, source: str, roms: list[Rom]) -> str:
-    """A page from docs/site/ with its {{theme}} and {{nav}} filled in."""
+    """A page from docs/site/ with its {{theme}} and {{nav}} filled in. theme.js reads the list
+    of looks from data-themes, the default first."""
     default = roms[0]
     links = [("index", default.site["page"], "The project")]
     links += [(name, name, text) for name, text, _, _ in RESEARCH]
-    switches = []
-    if len(roms) > 1:
-        for rom in roms:
-            other = _next(rom, roms)
-            # theme.js adds the current theme to plain links; the way back must not get it.
-            plain = " data-plain" if other is default else ""
-            switches.append(
-                f'<a class="switch needs-js only-{rom.theme}" '
-                f'href="{_themed(file, other, default)}"{plain}>'
-                f"{html.escape(other.site['label'])} version</a>"
-            )
-    filled = source.replace("{{theme}}", default.theme)
-    return filled.replace("{{nav}}", _nav(file, links, switches))
+    themes = " ".join(rom.theme for rom in roms)
+    filled = source.replace(
+        'data-theme="{{theme}}"', f'data-theme="{default.theme}" data-themes="{themes}"'
+    )
+    return filled.replace("{{nav}}", _nav(file, links, _menu(roms, None)))
 
 
 def style_sheet(shared: str, roms: list[Rom], root: Path = ROOT) -> str:
@@ -217,6 +228,7 @@ def build(out: Path, root: Path = ROOT) -> None:
         gif = root / rom.site["gif"]
         picture(gif)
         picture(root / rom.site["preview"])
+        picture(root / rom.site["thumb"])
         if "css" in rom.site:
             css = root / rom.site["css"]
             for url in CSS_URL.findall(css.read_text()):

@@ -48,6 +48,13 @@ body{padding-bottom:80px}
 html{scroll-padding-bottom:80px}
 @media (max-width:460px){dl.facts{grid-template-columns:1fr;gap:0}dl.facts dd{margin-bottom:8px}}
 
-/* The switch between the versions, at the end of the page links. */
-nav .switch{margin-left:auto;border:2px solid var(--ink);padding:0 10px;font-size:.85rem;text-decoration:none}
-html:not(.js) nav .needs-js{display:none}
+/* The ROM menu, at the end of the page links. */
+.menu{margin-left:auto;position:relative}
+.menu summary{list-style:none;cursor:pointer;border:2px solid var(--ink);padding:0 10px;font-size:.85rem}
+.menu summary::-webkit-details-marker{display:none}
+.menu ul{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:17rem;max-height:70vh;overflow:auto;margin:0;padding:6px;list-style:none;background:var(--card);border:2px solid var(--line);box-shadow:6px 6px 0 var(--shadow)}
+.menu li{margin:0}
+.menu .pick{display:flex;gap:10px;align-items:center;padding:6px;text-decoration:none}
+.menu .pick[aria-current]{outline:2px solid var(--ink);outline-offset:-2px;font-weight:700}
+.menu .pick:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.menu img{display:block;image-rendering:pixelated}
