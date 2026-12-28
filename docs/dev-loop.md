@@ -54,6 +54,22 @@ cp /usr/local/Cellar/sdl2/2.32.4/lib/libSDL2-2.0.0.dylib /usr/local/opt/sdl2/lib
 
 This is a plain file Homebrew does not know about; `brew cleanup` or a reinstall may remove it. A clean fix would be a Mesen build that finds `sdl2-compat` **(unverified: not tried)**.
 
+## Leave it running
+
+`mow` is made to be left on. On a Mac:
+
+```bash
+make run ROM=mow
+```
+
+```bash
+caffeinate -d
+```
+
+The second keeps the display awake until you stop it with Ctrl-C. Without it the display sleeps after the time set in System Settings. In Mesen, leave pausing when in the background off (`PauseWhenInBackground` in its `settings.json`), or the mower stops when you switch to another app.
+
+Checked on one Intel Mac on 2026-12-28: a Mesen window open for over three hours was still mowing correctly (two screenshots at the end, and processor time that had kept growing), and `caffeinate -d` showed up in `pmset -g assertions` as holding the display awake. Not tried: full screen, days at a time, or an OLED or plasma screen, where the parts that never move might burn in (**unverified**).
+
 ## Debug symbols
 
 `ca65 -g` puts debug information in each object file and `ld65 --dbgfile build/cartkit.dbg` writes it out. Mesen imports a `.dbg` file that sits next to the ROM with the same name (`build/cartkit.dbg` beside `build/cartkit.nes`); the option is on by default. Checked by running, without opening a window: a Lua script in Mesen's headless mode found the labels `oam` (at `$0200`), `nmi`, `reset` and `update_ship`; with the same ROM and no `.dbg` it found none.
