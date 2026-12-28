@@ -1,35 +1,64 @@
 # mow: spec for the second ROM
 
-Status: Living document · Date: 2026-12-27 · Owner: Dan
+Status: Living document · Date: 2026-12-27, journey approved 2026-12-28 · Owner: Dan
 
-A golf hole seen from above. A small person pushes a mower by themselves and lays the striped mowing patterns into the grass. Nobody plays it: it is an art installation, meant to be left running and watched. The first ROM (`cartkit`, [spec](spec.md)) is kept as it is; how the two share the repo is [ADR 0011](adr/0011-two-roms-one-repo.md).
+An island golf hole seen from above. A small person pushes a mower by themselves and lays the striped mowing patterns into the grass. Nobody plays it: it is an art installation, meant to be left running and watched. The first ROM (`cartkit`, [spec](spec.md)) is kept as it is; how the two share the repo is [ADR 0011](adr/0011-two-roms-one-repo.md).
 
 Items marked **(unverified)** were not checked by running code or against a source.
 
 ## 1. What you see
 
-- One screen, no scrolling: tee at the bottom, a fairway running up, a round green with a flag at the top, rough around them, a couple of bunkers, a pond and a few trees.
-- A walk-behind mower with its person, seen from above, facing the way it travels.
-- The person mows the hole lane by lane. Behind the mower the grass turns light or dark depending on the direction of travel, so neighbouring lanes make stripes.
-- No controller, no score, no text, no sound.
+Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going. Today it still shows one mainland hole on one screen** (slices 1-3, section 7).
 
-## 2. Defaults chosen (change any by saying so)
+![Mock-up of a whole round](mow/journey.gif)
 
-| Question | Default |
+*Still screens from an emulator with the movement drawn on top, much faster than the real pace.*
+
+One **round**:
+
+1. **Overview.** The whole island hole: tee and fairway on the near shore, the green on an island, a bridge between.
+2. **Into the tee.** The mower drives across the screen and leaves the close view of the tee behind it (a *wipe*). The person mows it close up, in straight stripes.
+3. **Across the map.** Back on the overview, where the tee now shows its stripes, the mower walks to the fairway.
+4. **Fairway**, close up, straight stripes. Then across the map again.
+5. **Green**, close up, diagonal stripes, with the flag.
+6. **Finished hole** on the overview, by day and then by night. The grass grows back, and the next round starts in daylight.
+
+| | |
 |---|---|
-| Patterns | Straight stripes first. Later, in turn: stripes, checkerboard (a second pass across the first), diagonal. |
-| Stripe width | 16 pixels (two background tiles), the width of the mower's cut. |
-| Speed | A full single-pass mow takes about five minutes. A two-pass pattern takes about twice that. |
-| When it is done | The mower leaves the screen, the finished hole holds for about half a minute, then the grass grows back a few tiles at a time over about a minute, and the next mow starts. |
-| Loop | Forever. No screen blanking, flashing or cuts after boot. |
+| ![Overview](mow/over.png) | ![Tee](mow/tee-cut.png) |
+| ![Fairway](mow/fair-cut.png) | ![Green](mow/green-cut.png) |
+| ![Finished hole](mow/over-done.png) | ![Night](mow/night-over-done.png) |
+
+Across the map between sections:
+
+![The mower walking across the overview](mow/t-map.gif)
+
+No controller, no score, no text, no sound.
+
+## 2. Decisions on the look
+
+| Question | Decided by Dan |
+|---|---|
+| Grass | Each length has its own green, lighter the shorter it is: rough, fairway, green. Flat colour, with small regular flecks on uncut grass. **No dot-by-dot mixing or irregular texture**: it is not soothing. |
+| Patterns | Straight and diagonal only, to start. |
+| Mower | As drawn now, with walking steps and proper turns. Double size in close views. |
+| Light | Day and night. No evening. |
+| Between sections | The walk across the overview map. |
+
+| Question | Default chosen (change any by saying so) |
+|---|---|
+| Changing view | Into a section by the wipe, as in the mock-up. Back to the overview by the same wipe, so there is never a hard cut. |
+| Stripe width | The mower's cut: 16 pixels on the overview, 32 in close views. |
+| Pace | Calm: about as fast on screen as the mower moves now. A round is timed in slice 6, aiming for under ten minutes. |
+| Loop | Forever. No blank or flashing screen after boot. |
 | Input | The controller is ignored. The console's reset button starts over. |
 | TV system | NTSC only. |
 
 ## 3. Running unattended
 
 - **Nothing grows without limit.** Every counter and position is reset each cycle, so hour ten is the same as minute one. A test runs more than one full cycle.
-- **Calm.** Only a few tiles change in any frame, and the APU (the sound hardware) stays silent.
-- **The host.** On a Mac the display sleeps and an emulator may pause when it is not in front. `caffeinate -d` should keep the display awake, and Mesen has a setting for pausing in the background **(unverified: both, to be checked in slice 5)**.
+- **Calm.** Flat colour, gentle changes of view, and the APU (the sound hardware) stays silent.
+- **The host.** On a Mac the display sleeps and an emulator may pause when it is not in front. `caffeinate -d` should keep the display awake, and Mesen has a setting for pausing in the background **(unverified: both, to be checked in slice 8)**.
 - **Screens that burn in.** The trees, bunkers and pond never move. On an OLED or plasma screen left on for days that may matter **(unverified)**.
 
 ## 4. What the NES allows, and what that means here
@@ -50,13 +79,16 @@ The background is a grid of 32x30 tiles of 8x8 pixels, held in the PPU's *nameta
 
 - **Budget: at most 16 tile writes a frame**, a third of what was measured. A mower two tiles wide needs two new tiles each time it moves 8 pixels, so this is ample, and growing back fits too. The main loop fills a queue; the NMI handler empties it. The queue is [ADR 0012](adr/0012-background-tile-queue.md).
 - **Stripes are tiles, not palettes.** Light and dark are different tiles, so stripes can change every 8 pixels and no attribute bytes are written while running.
-- **One palette layout for the whole hole.** In all four palettes, the backdrop is the rough and the first two colours are the light and dark stripe. Only the third colour differs: sand, water, tree or flag green. So a bunker or pond can sit anywhere without the 16x16 areas showing seams. Each area still gets only one of those third colours.
-- **Sprites:** the person and mower are two sprites wide (16 pixels), well under the per-line limit.
+- **Grass heights as colours.** The backdrop is the rough (`$09`). Every palette has the fairway pair (`$1A` dark, `$2A` light). The third colour is what differs: sand, water, tree, or the pale green (`$3A`) that with `$2A` makes the green's pair. So a green can never share a 16x16 area with sand, water or trees. Night is the same screens in another palette (`$0F`, `$0C`, `$1C`, `$2C`).
+- **The sprite palettes share the backdrop.** Writing colour 0 of a sprite palette changes the rough too, so it must be written with the same value (seen in `cynes` while making the mock-ups).
+- **Room for the screens** ([ADR 0014](adr/0014-a-round-is-still-screens.md)). The ten mock-up screens used 129 different background tiles of the 256 in one pattern table. The close-up mower is 24 sprites, 4 on a line.
+- **Changing view.** The next screen can be written into the PPU's other nametable while the current one shows **(unverified: not built)**.
+- **Sprites:** at most 8 on a line and 64 on screen limits how big the wipe's mower can be.
 - **Edges:** TVs may hide the top and bottom few lines (overscan), so nothing to be mowed goes there **(unverified amount)**.
 
 ## 5. The route
 
-The route is a list in the ROM of straight legs and turns; there is no path finding while running. It is generated at build time from the drawing of the hole, `roms/mow/assets/course.txt` ([ADR 0013](adr/0013-course-as-text.md)), and is the same every cycle. Lanes go up and down, each only as far as its grass, and turn in the rough. Only grass tiles change. Sand, water and trees sit clear of the lanes; the build fails if the mower would drive over one. The flag is a sprite, so the grass under it is mowed.
+Routes are lists in the ROM of straight legs and turns; there is no path finding while running. Today's one is generated at build time from the drawing of the hole, `roms/mow/assets/course.txt` ([ADR 0013](adr/0013-course-as-text.md)). Each view will have its own drawing and route, the green's lanes running diagonally. Only grass tiles change. The build fails if the mower would drive over sand, water or a tree.
 
 ## 6. Testing
 
@@ -64,16 +96,19 @@ The route is a list in the ROM of straight legs and turns; there is no path find
 - **Speed for tests:** a full cycle is many thousands of frames and `cynes` ran about 350 a second on this Mac, so the mower's speed is a byte in RAM that tests raise. The shipped value is the slow one.
 - **Not covered by CI:** whether the NMI work fits in vertical blank. That is checked in Mesen (by eye, or with the headless Lua method in [dev-loop.md](dev-loop.md)) in any slice that changes the NMI.
 
-## 7. Slices (one PR each, after this one)
+## 7. Slices (one PR each)
 
-1. **A mower that drives itself and stripes a plain fairway** (built). The second ROM in the build (ADR 0011), `make run ROM=mow`, placeholder person, straight lanes over a rectangle, the tile queue and its ADR. It stops when the fairway is done.
-2. **The calm loop** (built). Hold, grow back, start again; the speed byte; the more-than-one-cycle test. A whole cycle is about seven minutes. The speed byte sets one clock for driving, holding and growing.
-3. **The golf hole** (built). Tee, green, flag, bunkers, pond, trees; the route around them. The mower moves every 10th frame so that a mow of this hole still takes about five minutes.
-4. **Patterns.** Checkerboard and diagonal, taking turns with straight stripes.
-5. **The installation finish.** Person and mower animation and turns, how to leave it running on a Mac (checked), README and GIF.
+1. **A mower that drives itself and stripes a plain fairway** (built).
+2. **The calm loop** (built). Hold, grow back, start again; the speed byte; the more-than-one-cycle test.
+3. **The golf hole** (built). One mainland hole on one screen.
+4. **The island overview.** The island hole replaces the current one, in the new grass colours, straight stripes.
+5. **The mower.** Walking steps, turns, a diagonal drawing; the diagonal green.
+6. **The journey.** Close views of tee, fairway and green; the wipe and the walk across the map.
+7. **Night.**
+8. **The installation finish.** Leaving it running on a Mac (checked), README and GIF. Then the full mower theme for the website.
 
 Done means: it runs for an hour in Mesen without anything going wrong, and Dan likes watching it.
 
 ## 8. Not doing
 
-Sound, a game or any interaction, scrolling, several holes, PAL timing, a mapper beyond NROM, real hardware support. Art is drawn for this project.
+Sound, a game or any interaction, scrolling (including a view that slides to the next section), checkerboard, an evening palette, several holes, PAL timing, a mapper beyond NROM, real hardware support. Art is drawn for this project.
