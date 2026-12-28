@@ -32,7 +32,7 @@ You need [cc65](https://cc65.github.io/) (tested with 2.18), make and [uv](https
 
 ```
 uv sync              # Python tools and test dependencies
-make                 # build/cartkit.nes and build/mow.nes
+make                 # build/cartkit.nes, build/mow.nes and build/backyard.nes
 make test            # build, lint and test headless, with no emulator window
 ```
 
@@ -41,6 +41,7 @@ To watch them you also need Mesen 2, in its maintained fork [MesenCE](https://gi
 ```
 make run             # the spaceship
 make run ROM=mow     # the mower
+make run ROM=backyard  # a backyard, so far still (docs/backyard-spec.md)
 ```
 
 This has been set up on one Intel Mac only; [the setup notes](docs/dev-loop.md#setting-up-mesen-on-macos) cover where `make` looks for Mesen and a problem with SDL2. Apple Silicon, Windows and real hardware have not been tried.

@@ -1,0 +1,14 @@
+# NES palettes (ADR 0008). Each colour is a number 0x00-0x3F into the NES master
+# palette. The first colour of the first background palette is the backdrop: the grass.
+
+background = [
+    [0x1A, 0x09, 0x2A, 0x17],  # grass: dark green, light green, tan
+    [0x1A, 0x09, 0x25, 0x38],  # flower slope: dark green, pink, pale yellow
+    [0x1A, 0x07, 0x17, 0x27],  # wood: the fence and the neighbour's roof
+    [0x1A, 0x0F, 0x00, 0x30],  # black, grey, white: house, garage, chain fence, fire pit
+]
+
+sprite = [
+    [0x1A, 0x0F, 0x0A, 0x28],  # tractor: black, green, yellow. Slot 0 is transparent
+    [0x1A, 0x0F, 0x30, 0x25],  # dog: black, white, pink
+]

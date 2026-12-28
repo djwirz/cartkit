@@ -58,7 +58,7 @@ As for every ROM ([roms-spec](roms-spec.md), section 3), plus `tests/test_backya
 
 ## 5. Slices (one PR each)
 
-1. **The yard.** `roms/backyard/` with its manifest, the picture, palettes, the dog and tractor standing still, and a test that it draws.
+1. **The yard.** `roms/backyard/` with its manifest, the picture, palettes, the dog and tractor standing still, and a test that it draws. **Built:** checked in `cynes`; not yet judged in Mesen.
 2. **Fire and smoke.**
 3. **A website theme of its own.** Dan approves a mock-up of the look first, then the `[site]` table, recording and pictures.
 
