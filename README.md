@@ -1,8 +1,10 @@
 # cartkit
 
+**[See it on the website →](https://djwirz.github.io/cartkit/)** What this is in plain language, with recordings. No programming needed.
+
 A from-scratch dev loop for the Nintendo Entertainment System: write 6502 assembly, run `make`, and a ROM boots in an emulator within seconds. CI builds the ROM on every pull request and runs it headless to check that a sprite moves when a button is pressed.
 
-![A small ship flying over a brick floor](docs/ship.gif)
+[![A small ship flying over a brick floor](docs/ship.gif)](https://djwirz.github.io/cartkit/)
 
 *Played by `make gif` in the headless `cynes` emulator, not in Mesen; colours may differ slightly from Mesen's palette.*
 
