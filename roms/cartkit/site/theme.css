@@ -1,7 +1,15 @@
-/* cartkit's strip: the ROM's bricks sliding past, its ship flying over them. */
+/* cartkit's look: the ROM's sky. Low hills and its brick floor slide past along the bottom,
+   the floor twice as fast as the hills, and its ship flies over them. */
+[data-theme=index]{background:var(--paper)}
+[data-theme=index] body{image-rendering:pixelated}
+/* Still clouds at the sides, only where the window is wide enough to keep them off the text. */
+@media (min-width:1100px){[data-theme=index] body{background:url(cloud-a.png) left max(12px,calc(50% - 33rem)) top 130px/144px 96px no-repeat,url(cloud-b.png) right max(12px,calc(50% - 35rem)) top 330px/168px 96px no-repeat,url(cloud-a.png) right max(16px,calc(50% - 31rem)) top 40px/96px 64px no-repeat}}
+[data-theme=index] .floor{background:var(--paper) url(hills.png) repeat-x left 0 bottom 32px/512px 48px;image-rendering:pixelated;animation:index-hills 38.4s linear infinite}
 [data-theme=index] .floor::after{left:0;right:-32px;bottom:0;height:32px;background:url(brick.png) repeat-x;background-size:32px 32px;animation:index-ground 1.2s linear infinite}
-[data-theme=index] .floor::before{left:0;top:8px;width:32px;height:32px;background:url(sprite.png) no-repeat;background-size:32px 32px;animation:index-fly 14s linear infinite,index-bob 1.6s steps(4) infinite alternate}
+[data-theme=index] .floor::before{left:0;top:4px;width:69px;height:48px;background:url(ship.png) 0 0/138px 48px no-repeat;animation:index-fly 14s linear infinite,index-bob 1.6s steps(4) infinite alternate,index-flame .27s steps(2) infinite}
+@keyframes index-hills{to{background-position-x:-512px}}
 @keyframes index-ground{to{transform:translateX(-32px)}}
-@keyframes index-fly{from{left:-32px}to{left:100%}}
+@keyframes index-fly{from{left:-69px}to{left:100%}}
 @keyframes index-bob{from{transform:translateY(-4px)}to{transform:translateY(6px)}}
-@media (prefers-reduced-motion:reduce){[data-theme=index] .floor::before,[data-theme=index] .floor::after{animation:none}[data-theme=index] .floor::before{left:75%}}
+@keyframes index-flame{to{background-position-x:-138px}}
+@media (prefers-reduced-motion:reduce){[data-theme=index] .floor,[data-theme=index] .floor::before,[data-theme=index] .floor::after{animation:none}[data-theme=index] .floor::before{left:75%}}
