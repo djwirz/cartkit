@@ -1,2 +1,24 @@
 # Its presence is what makes the folder a ROM (ADR 0018, docs/roms-spec.md).
 description = "A backyard fire that annoys the neighbour."
+
+[site]
+label       = "Backyard"
+order       = 3
+page        = "backyard.html"
+title       = "A fire that annoys your neighbor"
+summary     = "A backyard fire whose smoke drifts next door. A homemade program for the old Nintendo console. Early version."
+words       = "roms/backyard/site/words.html"
+gif         = "roms/backyard/site/backyard.gif"
+gif_alt     = "A backyard seen from above: smoke from a fire pit drifts over a wooden fence to the neighbor's roof, while a dog and a riding tractor sit in the yard"
+preview     = "roms/backyard/site/backyard-preview.png"
+preview_alt = "A backyard with a lit fire pit, a dog and a riding tractor, seen from above"
+thumb       = "roms/backyard/site/backyard-thumb.png"
+css         = "roms/backyard/site/theme.css"
+
+[site.theme]
+paper = "#c4c8c2"
+card  = "#faf8f3"
+ink   = "#18120d"
+soft  = "#463c34"
+line  = "#18120d"
+link  = "#8a2f00"

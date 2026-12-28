@@ -7,6 +7,8 @@ colours that appear, with no dithering.
 
 This is cynes's picture, not Mesen's; colours may differ slightly from Mesen's palette.
 
+A ROM that runs on its own can instead be recorded with no buttons for --frames frames.
+
 Usage: python tools/capture_gif.py build/cartkit.nes -o docs/ship.gif
 """
 
@@ -129,12 +131,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("rom", type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
     parser.add_argument("--scale", type=int, default=2, help="pixels per NES pixel (default 2)")
+    parser.add_argument(
+        "--frames", type=int, help="record this many frames with no buttons, not the default script"
+    )
     args = parser.parse_args(argv)
+    script = None if args.frames is None else [(0, args.frames)]
     if not args.rom.is_file():
         print(f"capture_gif: {args.rom} not found (run `make` first)", file=sys.stderr)
         return 1
     try:
-        images = capture(args.rom, scale=args.scale)
+        images = capture(args.rom, script, scale=args.scale)
     except CaptureError as error:
         print(f"capture_gif: {error}", file=sys.stderr)
         return 1

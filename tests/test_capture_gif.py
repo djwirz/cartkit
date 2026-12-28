@@ -91,3 +91,15 @@ def test_cli_reports_a_missing_rom(tmp_path: Path, capsys: pytest.CaptureFixture
     code = capture_gif.main([str(tmp_path / "none.nes"), "-o", str(tmp_path / "x.gif")])
     assert code == 1
     assert "make" in capsys.readouterr().err
+
+
+def test_frames_records_that_many_without_buttons(rom_path: Path, tmp_path: Path) -> None:
+    out = tmp_path / "short.gif"
+    assert capture_gif.main([str(rom_path), "-o", str(out), "--frames", "20"]) == 0
+    with Image.open(out) as image:
+        total = 0
+        for index in range(image.n_frames):
+            image.seek(index)
+            total += image.info["duration"]
+    # 20 frames at 60 a second, every second one kept: ten GIF frames of 30 or 40 ms.
+    assert 300 <= total <= 400
