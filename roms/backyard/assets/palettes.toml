@@ -11,4 +11,6 @@ background = [
 sprite = [
     [0x1A, 0x0F, 0x0A, 0x28],  # tractor: black, green, yellow. Slot 0 is transparent
     [0x1A, 0x0F, 0x30, 0x25],  # dog: black, white, pink
+    [0x1A, 0x16, 0x27, 0x38],  # fire: red, orange, yellow
+    [0x1A, 0x10, 0x30, 0x30],  # smoke: grey, white (the last is not used)
 ]

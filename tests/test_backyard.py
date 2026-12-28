@@ -1,8 +1,8 @@
 """Headless behaviour tests for the backyard ROM, run in cynes.
 
 Behaviour only, never exact pixels or timing (ADR 0007): the yard draws, the tractor and
-dog stand in it as sprites, no line holds more sprites than the PPU can draw, and the
-controller does nothing.
+dog stand in it, the fire flickers, its smoke drifts past the wooden fence, no line holds
+more sprites than the PPU can draw, and the controller does nothing.
 """
 
 from pathlib import Path
@@ -16,6 +16,9 @@ PPUMASK = 0x2001
 BACKGROUND_OFF = 0b00010100
 OAM = 0x0200  # the shadow sprite table (cfg/nrom.cfg): 64 sprites of Y, tile, attributes, X
 SETTLE = 30  # frames for the ROM to boot
+FIRE, SMOKE = 2, 3  # sprite palettes
+WOODEN_FENCE = 50  # its left edge, in pixels
+TRIP = 600  # a little more than one puff's whole journey, in frames
 
 
 @pytest.fixture
@@ -35,23 +38,47 @@ def test_the_yard_is_drawn(nes: NES) -> None:
     assert colours(np.array(nes.step(frames=1))) > 6
 
 
+def sprites(nes: NES, palette: int) -> list[tuple[int, int, int]]:
+    """(x, y, tile) of each sprite on screen that uses this sprite palette."""
+    table = [[nes[OAM + 4 * n + i] for i in range(4)] for n in range(64)]
+    return [(x, y, tile) for y, tile, attr, x in table if y < 0xEF and attr & 3 == palette]
+
+
 def test_the_tractor_and_dog_are_sprites(nes: NES) -> None:
     nes[PPUMASK] = BACKGROUND_OFF
     frame = np.array(nes.step(frames=1))
     solid = (frame != frame[0, 0]).any(axis=2)  # the corner is bare backdrop
-    tractor_side, dog_side = solid[:, 128:], solid[:, :128]
-    assert tractor_side.sum() > dog_side.sum() > 0
+    assert solid[90:130, 160:192].any()  # the tractor, by the garage
+    assert solid[140:164, 82:98].any()  # the dog
+
+
+def test_the_fire_flickers(nes: NES) -> None:
+    seen = set()
+    for _ in range(12):
+        nes.step(frames=5)
+        seen.add(tuple(tile for _, _, tile in sprites(nes, FIRE)))
+    assert len(seen) == 2
+
+
+def test_smoke_crosses_the_fence_to_the_neighbour(nes: NES) -> None:
+    lefts = []
+    for _ in range(TRIP // 8):
+        nes.step(frames=8)
+        lefts += [x for x, _, _ in sprites(nes, SMOKE)]
+    assert min(lefts) < WOODEN_FENCE < max(lefts)
 
 
 def test_no_line_has_more_than_eight_sprites(nes: NES) -> None:
-    tops = [nes[OAM + 4 * n] for n in range(64)]
-    on_screen = [y for y in tops if y < 0xEF]
-    assert on_screen
-    assert max(sum(y <= line < y + 8 for y in on_screen) for line in range(240)) <= 8
+    for _ in range(TRIP):
+        nes.step(frames=1)
+        tops = [nes[OAM + 4 * n] for n in range(64)]
+        on_screen = [y for y in tops if y < 0xEF]
+        assert on_screen
+        assert max(sum(y <= line < y + 8 for y in on_screen) for line in range(240)) <= 8
 
 
 def test_the_controller_does_nothing(nes: NES) -> None:
-    before = np.array(nes.step(frames=1))
-    nes.controller = NES_INPUT_LEFT | NES_INPUT_UP | NES_INPUT_A | NES_INPUT_START
-    after = np.array(nes.step(frames=60))
-    assert np.array_equal(before, after)
+    other = NES(str(ROM))
+    other.step(frames=SETTLE)
+    other.controller = NES_INPUT_LEFT | NES_INPUT_UP | NES_INPUT_A | NES_INPUT_START
+    assert np.array_equal(np.array(nes.step(frames=90)), np.array(other.step(frames=90)))
