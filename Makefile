@@ -26,6 +26,7 @@ rom: $(NES)
 # A ROM's own build steps, if it has any, in roms/<name>/rom.mk. It may set:
 #   <name>_GENERATED    more files in build/<name>/ that main.s needs
 #   <name>_OWN_SPRITES  non-empty if it has its own rule for build/<name>/sprites.chr
+#   <name>_OWN_BACKGROUND  the same for build/<name>/bg.chr
 #   <name>_GIF          where `make gif` writes (default roms/<name>/site/<name>.gif)
 #   <name>_GIF_CMD      the command that records it (default tools/capture_gif.py)
 -include $(wildcard roms/*/rom.mk)
@@ -37,6 +38,11 @@ $(BUILD)/$(1)/sprites.chr: roms/$(1)/assets/sprites.png tools/png2chr.py | $(BUI
 	uv run python tools/png2chr.py $$< -o $$@ --size 4096
 endef
 
+define BACKGROUND_RULE
+$(BUILD)/$(1)/bg.chr: roms/$(1)/assets/background.png tools/png2chr.py | $(BUILD)/$(1)
+	uv run python tools/png2chr.py $$< -o $$@ --size 4096
+endef
+
 # The rules every ROM gets; $(1) is its name. $$ delays a $ until make runs the rule.
 # -g puts debug info in the object so ld65 can write the .dbg symbol file Mesen loads
 # (ADR 0010). --create-dep writes a .d file listing included files, so edits to them
@@ -44,9 +50,6 @@ endef
 define ROM_RULES
 $(BUILD)/$(1):
 	mkdir -p $$@
-
-$(BUILD)/$(1)/bg.chr: roms/$(1)/assets/background.png tools/png2chr.py | $(BUILD)/$(1)
-	uv run python tools/png2chr.py $$< -o $$@ --size 4096
 
 $(BUILD)/$(1)/palette.inc: roms/$(1)/assets/palettes.toml tools/mkpalette.py | $(BUILD)/$(1)
 	uv run python tools/mkpalette.py $$< -o $$@
@@ -66,6 +69,7 @@ endef
 
 $(foreach name,$(ROMS),$(eval $(call ROM_RULES,$(name))))
 $(foreach name,$(ROMS),$(if $($(name)_OWN_SPRITES),,$(eval $(call SPRITES_RULE,$(name)))))
+$(foreach name,$(ROMS),$(if $($(name)_OWN_BACKGROUND),,$(eval $(call BACKGROUND_RULE,$(name)))))
 
 GIF     = $(or $($(ROM)_GIF),roms/$(ROM)/site/$(ROM).gif)
 GIF_CMD = $(or $($(ROM)_GIF_CMD),uv run python tools/capture_gif.py $(BUILD)/$(ROM).nes -o $(GIF))

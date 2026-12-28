@@ -14,6 +14,7 @@ Usage: python tools/png2chr.py IN.png -o OUT.chr [--size 4096]
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from PIL import Image
@@ -24,6 +25,20 @@ BYTES_PER_TILE = 16
 
 class AssetError(ValueError):
     """The image cannot be turned into tiles; the message says why and how to fix it."""
+
+
+def tile_bytes(pixels: Sequence[int]) -> bytes:
+    """The 16 bytes of one tile, from its 64 pixel values (0-3), row by row."""
+    low = bytearray()
+    high = bytearray()
+    for row in range(TILE):
+        low_byte = high_byte = 0
+        for pixel in pixels[row * TILE : (row + 1) * TILE]:
+            low_byte = (low_byte << 1) | (pixel & 1)  # leftmost pixel ends up on top
+            high_byte = (high_byte << 1) | (pixel >> 1)
+        low.append(low_byte)
+        high.append(high_byte)
+    return bytes(low + high)
 
 
 def convert(path: Path, size: int | None = None) -> bytes:
@@ -48,17 +63,11 @@ def convert(path: Path, size: int | None = None) -> bytes:
     out = bytearray()
     for tile_y in range(height // TILE):
         for tile_x in range(width // TILE):
-            low = bytearray()
-            high = bytearray()
+            pixels = []
             for row in range(TILE):
                 start = (tile_y * TILE + row) * width + tile_x * TILE
-                low_byte = high_byte = 0
-                for pixel in indices[start : start + TILE]:
-                    low_byte = (low_byte << 1) | (pixel & 1)  # leftmost pixel ends up on top
-                    high_byte = (high_byte << 1) | (pixel >> 1)
-                low.append(low_byte)
-                high.append(high_byte)
-            out += low + high
+                pixels += indices[start : start + TILE]
+            out += tile_bytes(pixels)
 
     if size is not None:
         if len(out) > size:

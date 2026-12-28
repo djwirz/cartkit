@@ -5,7 +5,7 @@ A NES development loop: build a ROM from ca65 assembly, run it in an emulator, a
 ## Status
 All planned slices (1-5) are done: the milestone, the dev loop, the README GIF and the case study. Further work is new scope: spec first, a new ADR for anything expensive to reverse. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
 Second ROM, `mow` (a self-driving golf course mower): `docs/mow-spec.md` (slices in section 7) and ADR 0011. Dan approves mock-ups of a new look before it is built. Mower work leaves the first ROM as it is.
-The first ROM's next scope, "cruise" (a bigger ship, a sky and a drifting floor), is in `docs/spec.md` section 6, slices 6-10. Slice 6 (ship and flame) is built.
+The first ROM's next scope, "cruise" (a bigger ship, a sky and a drifting floor), is in `docs/spec.md` section 6, slices 6-10. Slices 6 (ship and flame) and 7 (clouds and hills) are built.
 Adding ROMs and the site selector: `docs/roms-spec.md` (slices in section 7) and ADR 0018. Agreed. All four slices are built (one folder and `rom.toml` per ROM, the `Makefile` finds them; the shared header is in `shared/`; `tools/mksite.py` generates the site, with a ROM menu). Adding a ROM: the checklist in section 3.
 
 ## How we work
@@ -19,7 +19,7 @@ Adding ROMs and the site selector: `docs/roms-spec.md` (slices in section 7) and
 
 ## Constraints
 - Never employer code, data or names beyond what's public. No commercial ROMs, Nintendo assets or copyrighted art; art is original or public domain.
-- Art is indexed PNGs in `roms/<name>/assets/` (pixel value = palette index) and palettes are `palettes.toml` beside them; see ADR 0008. Generated files go in `build/`.
+- Art is indexed PNGs in `roms/<name>/assets/` (pixel value = palette index) and palettes are `palettes.toml` beside them; see ADR 0008 (`cartkit`'s background is one picture of the screen: ADR 0019). Generated files go in `build/`.
 - Python for tooling (uv, ruff, pytest); ca65 assembly for the ROM (ADR 0002). No C layer, no NES framework.
 - Free tools only; no cloud account.
 - No ROM binaries in the repo; the built ROM is a CI artifact.
