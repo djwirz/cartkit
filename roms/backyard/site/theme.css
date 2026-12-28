@@ -1,0 +1,5 @@
+/* backyard's strip: the wooden fence, with puffs of smoke drifting over it. */
+[data-theme=backyard] .floor::after{left:0;right:0;bottom:0;height:40px;background:url(backyard-fence.png) repeat-x;background-size:32px 40px}
+[data-theme=backyard] .floor::before{left:100%;top:0;width:32px;height:28px;background:url(backyard-puff.png) no-repeat;background-size:32px 28px;filter:drop-shadow(-56px 6px 0 #eceeec) drop-shadow(-112px -4px 0 #eceeec);animation:backyard-smoke 24s linear infinite}
+@keyframes backyard-smoke{from{left:100%}to{left:-32px}}
+@media (prefers-reduced-motion:reduce){[data-theme=backyard] .floor::before{animation:none;left:60%}}
