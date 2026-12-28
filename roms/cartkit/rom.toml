@@ -1,0 +1,2 @@
+# Its presence is what makes the folder a ROM (ADR 0018, docs/roms-spec.md).
+description = "A ship on a brick floor, moved with the d-pad."
