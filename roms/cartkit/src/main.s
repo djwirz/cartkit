@@ -1,8 +1,10 @@
 ; Boot, load palettes, draw the sky, hills and brick floor, show the ship and move it with the d-pad.
 ; The ship is 16x16 pixels, made of four 8x8 sprites, with a fifth sprite behind it for
-; the flame. The background drifts left the whole time. The frame loop (ADR 0009): the NMI handler (fired by the PPU at the start of
-; every vertical blank) copies the sprite table to the PPU and reads the controller; the
-; main loop waits for that, then moves the ship.
+; the flame. The background drifts left the whole time, the floor twice as fast as the
+; sky and hills, by changing the scroll partway down the picture (ADR 0020). The frame
+; loop (ADR 0009): the NMI handler (fired by the PPU at the start of every vertical blank)
+; copies the sprite table to the PPU and reads the controller; the main loop waits for
+; that, moves the ship, then waits for the PPU to reach the floor.
 ;
 ; Hardware facts here come from general knowledge and are UNVERIFIED until the tests and
 ; a run in Mesen have confirmed them. Registers used:
@@ -11,6 +13,7 @@
 ;   PPUMASK   $2001  bit 1/2 = show background/sprites in the leftmost 8 px,
 ;                    bit 3 = show background, bit 4 = show sprites
 ;   PPUSTATUS $2002  bit 7 = "in vertical blank" (cleared when read)
+;                    bit 6 = "sprite 0 hit" (cleared when the PPU starts a new picture)
 ;   OAMADDR   $2003  where in sprite memory the next write goes
 ;   PPUSCROLL $2005  scroll position (two writes: X then Y)
 ;   PPUADDR   $2006  VRAM address (two writes: high then low)
@@ -69,6 +72,18 @@ FLAME_ATTR = 1              ; sprite palette 1
 FLAME_RATE = %00001000      ; this bit of the frame counter picks the flame's frame, so
                             ; it changes every 8 frames
 
+; Sprite 0 is a single dot that marks where the floor begins. It sits on line 207, the
+; last line of the hills, behind the background, so it is never seen.
+DOT_TILE   = 7
+DOT_X      = 16
+DOT_Y      = 206            ; drawn one line lower, on line 207
+BEHIND     = %00100000      ; OAM attribute bit 5: behind the background
+SHIP_OAM   = 4              ; the ship's sprites start at sprite 1, byte 4 of the table
+
+; How often each part drifts one pixel: when these bits of the frame counter are all 0.
+FLOOR_RATE = %00000001      ; every 2nd frame
+SKY_RATE   = %00000011      ; every 4th frame
+
 .segment "ZEROPAGE"
 buttons:  .res 1            ; controller state, written by the NMI handler
 nmi_flag: .res 1            ; set to 1 by the NMI handler, cleared by the main loop
@@ -76,11 +91,12 @@ ship_x:   .res 1            ; left edge of the ship
 ship_y:   .res 1            ; OAM Y of the ship's top half (drawn one line lower)
 frames:   .res 1            ; counts frames, wrapping at 256; times the flame
 pointer:  .res 2            ; an address (low byte, high byte) for reading through
-scroll_x: .res 1            ; how far the background has drifted left, in pixels
+sky_x:    .res 1            ; how far the sky and hills have drifted left, in pixels
+floor_x:  .res 1            ; the same for the floor
 
 .segment "OAM"
-oam:      .res 256          ; shadow sprite table at $0200; sprites 0-3 are the ship (sprite
-                            ; 0 its top left, ADR 0009), sprite 4 is the flame
+oam:      .res 256          ; shadow sprite table at $0200; sprite 0 is the dot (ADR 0020),
+                            ; sprites 1-4 the ship from its top left, sprite 5 the flame
 
 .segment "CODE"
 
@@ -146,6 +162,14 @@ reset:
     sta oam,x
     inx
     bne @hide
+    lda #DOT_Y
+    sta oam+OAM_Y
+    lda #DOT_TILE
+    sta oam+OAM_TILE
+    lda #BEHIND
+    sta oam+OAM_ATTR
+    lda #DOT_X
+    sta oam+OAM_X
     lda #SHIP_START_X
     sta ship_x
     lda #SHIP_START_Y
@@ -170,14 +194,56 @@ main_loop:
     lda #0
     sta nmi_flag
     inc frames
-    lda frames
-    and #1              ; every other frame, so the drift is half a pixel a frame
-    bne @no_drift
-    inc scroll_x        ; wraps from 255 to 0, which is exactly one screen further on
-@no_drift:
+    jsr drift
     jsr update_ship
     jsr draw_ship
+    jsr split_screen
     jmp main_loop
+
+; Moves the two parts of the background on. Each byte wraps from 255 to 0, which is
+; exactly one screen further on.
+drift:
+    lda frames
+    and #FLOOR_RATE
+    bne @sky
+    inc floor_x
+@sky:
+    lda frames
+    and #SKY_RATE
+    bne @done
+    inc sky_x
+@done:
+    rts
+
+; The PPU draws the picture top to bottom. The NMI set the scroll for the sky; this waits
+; until the PPU is drawing line 207 and then sets the scroll for the floor below it.
+;
+; It knows where the PPU is from "sprite 0 hit": PPUSTATUS bit 6 goes to 1 when a solid
+; pixel of sprite 0 is drawn over a solid background pixel, which here is the dot on line
+; 207. The flag from the last picture stays set until the PPU starts the next one, so
+; wait for it to clear first. A new X scroll takes partial effect at once, in the middle
+; of the line; line 207 is one solid green, so that cannot be seen, and line 208 starts
+; with the floor's scroll. (Timing: checked in cynes and Mesen, not on hardware.)
+;
+; If there is no hit (rendering partly off), the next NMI ends the wait, so the program
+; cannot hang here.
+split_screen:
+@clear:
+    lda nmi_flag
+    bne @done
+    bit PPUSTATUS       ; BIT copies bit 6 into the V flag
+    bvs @clear
+@hit:
+    lda nmi_flag
+    bne @done
+    bit PPUSTATUS
+    bvc @hit
+    lda floor_x
+    sta PPUSCROLL       ; X
+    lda #0
+    sta PPUSCROLL       ; Y: ignored partway down, but keeps the two writes in step
+@done:
+    rts
 
 ; Copies the background into the first nametable, PPU $2000: 960 tile numbers and then
 ; the 64 bytes of the attribute table, which picks a palette for each 16x16 block. The
@@ -245,13 +311,13 @@ update_ship:
 @no_down:
     rts
 
-; Writes the ship's five sprites into the shadow table from ship_x and ship_y. The NMI
+; Writes the ship's five sprites (sprites 1-5) into the shadow table from ship_x and ship_y. The NMI
 ; handler copies that table to the PPU at the next vertical blank (OAMDMA). Moving and
 ; drawing are short enough to finish long before then, so it never copies half a ship.
 draw_ship:
     ; The four ship sprites: X counts bytes into the table (4 per sprite), Y counts
     ; sprites. Their tiles are in a row in the sheet, in the same order as `ship_dx`.
-    ldx #0
+    ldx #SHIP_OAM
     ldy #0
 @part:
     lda ship_y
@@ -276,7 +342,7 @@ draw_ship:
     cpy #4
     bne @part
 
-    ; The flame, sprite 4: X is now 16, its place in the table.
+    ; The flame, sprite 5: X is now 20, its place in the table.
     lda ship_y
     clc
     adc #FLAME_DY
@@ -327,7 +393,7 @@ nmi:
     ; picture. Past the right edge of our screen the PPU reads the next nametable, $2400,
     ; which the cartridge's mirroring (shared/header.s) makes the same memory as $2000,
     ; so the screen wraps round.
-    lda scroll_x
+    lda sky_x           ; the floor's scroll is set later, by split_screen
     sta PPUSCROLL
     lda #0
     sta PPUSCROLL

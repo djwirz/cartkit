@@ -59,7 +59,7 @@ Milestone is done when slice 3 merges. The goal "a fast dev loop" is done when s
 
 ### Cruise: a round-out of the ROM and its page
 
-New scope. Dan approved these mock-ups on 2026-12-28, over a "hover" version with a still sky. **Slices 6 to 8 are built; 9 and 10 are not.** It is still not a game.
+New scope. Dan approved these mock-ups on 2026-12-28, over a "hover" version with a still sky. **Slices 6 to 9 are built; 10 is not.** It is still not a game.
 
 ![Mock-up of the game: a side-on ship with a flame, clouds, two bands of hills and a scrolling brick floor](cruise/game-mockup.gif)
 
@@ -82,7 +82,7 @@ New scope. Dan approved these mock-ups on 2026-12-28, over a "hover" version wit
 6. **Ship and flame.** New sprite tiles and palette; the ship is a group of four sprites. **Built**: the tests find sprites by switching them off for a frame (`PPUMASK`), and the recording's button script is a little longer so the flicker loops cleanly.
 7. **Clouds and hills**, still. This needs the attribute table (which palette each 16x16 block uses), not written today. **Built**: the screen is drawn as one picture ([ADR 0019](adr/0019-a-screen-as-one-picture.md)) and uses about 70 of the 256 background tiles. The tests find sprites by switching the background off.
 8. **The drift**, floor and sky together at the floor's speed. **Built**: the NMI writes `PPUSCROLL`, and one screen wraps round without a seam (checked in `cynes` and Mesen, not on hardware). The recording is now a whole screen's drift long, and a little under 1 MB.
-9. **The slower sky.** The scroll (`PPUSCROLL`) is changed partway down the frame, when the PPU reports "sprite 0 hit" (`PPUSTATUS` bit 6) at the floor. An ADR in this PR records the choice, because it gives sprite 0 a fixed job and the ship moves to later sprites.
+9. **The slower sky.** The scroll (`PPUSCROLL`) is changed partway down the frame, when the PPU reports "sprite 0 hit" (`PPUSTATUS` bit 6) at the floor. An ADR in this PR records the choice, because it gives sprite 0 a fixed job and the ship moves to later sprites. **Built** ([ADR 0020](adr/0020-split-the-scroll-with-sprite-0.md)): the split is on line 207. The loop is now twice as long, so the recording is made at 1x instead of 2x and stays a little under 1 MB.
 10. **The page theme.** Built as `cartkit`'s theme, on the site generator (slice 3 of [roms-spec](roms-spec.md), built since this was written). It does not need the menu.
 
 Until slice 10, the recording on the page shows the new game while the bottom strip and the link-preview picture still show the old ship.
@@ -94,7 +94,7 @@ Until slice 10, the recording on the page shows the new game while the bottom st
 - **Not covered by CI:** whether the split is steady and the NMI work fits in vertical blank. Checked by eye in Mesen.
 - `make gif` must record a whole number of scroll loops, or the GIF jumps when it repeats.
 
-**Unverified until its slice:** that sprite 0 hit gives a steady split (slice 9); that Mesen shows these colours much as `cynes` does.
+**Unverified:** that the split is steady on hardware (it is in `cynes` and Mesen); that Mesen shows these colours much as `cynes` does.
 
 ## 7. Testing (and what it cannot see)
 

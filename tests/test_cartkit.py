@@ -28,13 +28,18 @@ SPRITES_ON = 0b00011110
 SPRITES_OFF = 0b00001010
 BACKGROUND_OFF = 0b00010100
 
-# The shadow sprite table sits at $0200 (cfg/nrom.cfg, ADR 0009). Sprite 0 is the top
-# left of the ship; Y is the first of its four bytes, X the fourth.
-OAM_Y = 0x0200
-OAM_X = 0x0203
+# The shadow sprite table sits at $0200 (cfg/nrom.cfg, ADR 0009), four bytes a sprite:
+# Y first, X fourth. Sprite 0 is the hidden dot that splits the screen (ADR 0020);
+# sprite 1 is the top left of the ship.
+OAM_Y = 0x0204
+OAM_X = 0x0207
 
 FRAME_W, FRAME_H = 256, 240
 FLOOR_TOP = 208  # the brick floor covers y = 208-223
+# Rows of background the ship never reaches in these tests, one in each part of it.
+SKY = slice(0, 100)  # clouds
+HILLS = slice(170, FLOOR_TOP)
+FLOOR = slice(FLOOR_TOP, 224)
 HOLD = 20  # frames a button is held in the movement tests
 LONG_HOLD = 400  # enough frames to cross the whole screen at about a pixel per frame
 
@@ -72,10 +77,12 @@ class Game:
         """The box around every sprite pixel. Steps one frame.
 
         With the background off, everything that is not the backdrop colour is a sprite.
+        That shows sprite 0, the hidden dot on the line above the floor, so that line and
+        those below are left out.
         """
         frame = self.only(BACKGROUND_OFF)
         backdrop = frame[FRAME_H - 1, 0]  # no sprite ever reaches the bottom line
-        ys, xs = np.nonzero((frame != backdrop).any(axis=2))
+        ys, xs = np.nonzero((frame[: FLOOR_TOP - 1] != backdrop).any(axis=2))
         if len(xs) == 0:
             return None
         return Box(int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
@@ -125,25 +132,39 @@ def drift(before: np.ndarray, after: np.ndarray) -> int | None:
     return None
 
 
-def test_the_background_drifts_left_with_no_button_held(game: Game) -> None:
-    before = game.background()
+# These look at ordinary frames: with sprites off there is no split (ADR 0020).
+
+
+def test_the_floor_drifts_twice_as_far_as_the_sky_and_hills(game: Game) -> None:
+    # The bricks repeat every 8 pixels, so a long move looks like a short one. Look every
+    # 8 frames, in which nothing moves as far as that, and add up the steps.
     ship = game.ship_corner()
-    game.hold(0, 100)
-    moved = drift(before, game.background())
-    assert moved is not None and 30 <= moved <= 70, f"drifted {moved} pixels in 100 frames"
+    previous = game.look()
+    travelled = [0, 0, 0]
+    for _ in range(25):
+        frame = game.hold(0, 8)
+        for part, rows in enumerate((SKY, HILLS, FLOOR)):
+            step = drift(previous[rows], frame[rows])
+            assert step is not None, "a picture was not the last one shifted"
+            travelled[part] += step
+        previous = frame
+    sky, hills, floor = travelled
+    assert 40 <= sky <= 60, f"the sky drifted {sky} pixels in 200 frames"
+    assert hills == sky, "the hills are part of the far layer"
+    assert 90 <= floor <= 110, f"the floor drifted {floor} pixels in 200 frames"
     assert game.ship_corner() == ship
 
 
-def test_the_drift_wraps_round_without_a_seam(game: Game) -> None:
-    before = game.background()
-    # Look at every stretch of the way, past the 512 frames a whole screen takes. Each
-    # picture must be the first one shifted sideways, so nothing new or torn comes in.
+@pytest.mark.parametrize("rows", [SKY, HILLS, FLOOR], ids=["sky", "hills", "floor"])
+def test_the_drift_wraps_round_without_a_seam(game: Game, rows: slice) -> None:
+    before = game.look()[rows]
+    # Look at every stretch of the way, past the 1024 frames the sky takes to come round.
+    # Each picture must be the first one shifted sideways, so nothing torn comes in.
     moved = []
     for _ in range(12):
-        game.hold(0, 50)
-        moved.append(drift(before, game.background()))
+        moved.append(drift(before, game.hold(0, 100)[rows]))
     assert None not in moved, f"a picture was not the first one shifted: {moved}"
-    assert any(later < earlier for earlier, later in itertools.pairwise(moved)), "never wrapped"
+    assert any(b < a for a, b in itertools.pairwise(moved)), "never wrapped"
 
 
 def test_flame_flickers_and_the_ship_holds_still(game: Game) -> None:
