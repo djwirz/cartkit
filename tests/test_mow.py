@@ -11,6 +11,7 @@ import pytest
 from cynes import NES
 
 import mkcourse
+import mkmower
 
 ROOT = Path(__file__).resolve().parent.parent
 MOW_ROM = ROOT / "build" / "mow.nes"
@@ -30,7 +31,8 @@ FIRST_LANE = (COURSE.start_x - 8) // 8  # left tile column of the first lane
 QUEUE_MAX_BYTES = 16 * 3
 MOWING, HOLDING, GROWING = 0, 1, 2
 OFF_SCREEN_Y = 0xEF  # a sprite with this Y byte or more is not drawn
-MOWER_SPRITES = 6
+MOWER_SPRITES = max(map(len, mkmower.frames()[1]))
+BOXES = mkmower.boxes()
 
 # Two whole cycles are run frame by frame, which takes longer than the usual limit.
 pytestmark = pytest.mark.timeout(120)
@@ -81,7 +83,7 @@ def two_cycles(symbols: dict[str, int]) -> dict:
     """Two whole mows and regrowths with the speed byte raised, watched every frame."""
     nes = boot()
     seen: dict = {"boot": nes.step().copy(), "holds": [], "regrown": [], "wrapped": 0}
-    seen["wet"], seen["highest"] = set(), 240
+    seen["wet"], seen["highest"], seen["looks"] = set(), 240, {}
     nes[symbols["pace"]] = 1
     nes[symbols["tick"]] = 1
     state = MOWING
@@ -91,13 +93,21 @@ def two_cycles(symbols: dict[str, int]) -> dict:
         if state == MOWING:
             x, y = position(nes, symbols)
             seen["highest"] = min(seen["highest"], y)
-            # The mower's picture: 16 wide, from 8 above its position to 15 below.
+            heading = nes[symbols["heading"]]
+            left, top, right, bottom = BOXES[heading]
             seen["wet"] |= WATER & {
                 (row, column)
-                for row in range((y - 8) // 8, (y + 15) // 8 + 1)
-                for column in range((x - 8) // 8, (x + 7) // 8 + 1)
+                for row in range((y + top) // 8, (y + bottom) // 8 + 1)
+                for column in range((x + left) // 8, (x + right) // 8 + 1)
             }
-        if nes[symbols["mower_y"]] >= 128:
+            looks = tuple(
+                (nes[symbols["oam"] + 4 * n + 1], nes[symbols["oam"] + 4 * n + 2])
+                for n in range(MOWER_SPRITES)
+                if nes[symbols["oam"] + 4 * n] < OFF_SCREEN_Y
+            )
+            if 24 < y < 216:  # fully on screen
+                seen["looks"].setdefault(heading, set()).add(looks)
+        if nes[symbols["mower_y"]] >= 160:
             # Near the bottom edge, no sprite may come out at the top of the screen.
             seen["wrapped"] += sum(y < 128 for y in sprite_ys(nes, symbols))
         if previous == MOWING and state == HOLDING:
@@ -152,25 +162,52 @@ def test_a_whole_mow_changes_every_grass_tile_and_nothing_else(two_cycles: dict)
     assert changed(two_cycles["boot"], two_cycles["holds"][0]) == set(GRASS)
 
 
-def test_neighbouring_lanes_are_mowed_in_alternating_tones(two_cycles: dict) -> None:
-    mowed = two_cycles["holds"][0]
+def colours_of(frame: np.ndarray, row: int, column: int) -> set[tuple[int, ...]]:
+    return {tuple(map(int, p)) for p in tile(frame, row, column).reshape(-1, 3)}
+
+
+def full_tiles(number: int) -> list[tuple[int, int]]:
+    """Whole (not rounded) grass tiles of one height, away from the flag."""
     flag = (COURSE.flag_y // 8, COURSE.flag_x // 8)
-    seen = []
-    for full_tile in (mkcourse.UNCUT, mkcourse.UNCUT_GREEN):
-        tones: dict[int, set[tuple[int, ...]]] = {}
-        for n, number in enumerate(COURSE.tiles):
-            row, column = divmod(n, 32)
-            near_flag = column == flag[1] and abs(row - flag[0]) <= 1
-            if number == full_tile and not near_flag:
-                pixels = tile(mowed, row, column).reshape(-1, 3)
-                tones.setdefault(lane_of(column), set()).update(tuple(map(int, p)) for p in pixels)
-        assert all(len(colours) == 1 for colours in tones.values()), "one flat tone per lane"
-        lanes = sorted(tones)
-        assert tones[lanes[0]] != tones[lanes[1]]
-        assert all(tones[a] != tones[b] for a, b in itertools.pairwise(lanes))
-        seen.append(set().union(*tones.values()))
-    brightness = [sum(sum(colour) for colour in s) / len(s) for s in seen]
-    assert brightness[1] > brightness[0], "the shorter grass of the green is lighter"
+    cells = [divmod(n, 32) for n, tile in enumerate(COURSE.tiles) if tile == number]
+    return [(r, c) for r, c in cells if not (c == flag[1] and abs(r - flag[0]) <= 1)]
+
+
+def test_the_fairway_is_mowed_in_alternating_upright_stripes(two_cycles: dict) -> None:
+    mowed = two_cycles["holds"][0]
+    tones: dict[int, set[tuple[int, ...]]] = {}
+    for row, column in full_tiles(mkcourse.UNCUT):
+        tones.setdefault(lane_of(column), set()).update(colours_of(mowed, row, column))
+    assert all(len(colours) == 1 for colours in tones.values()), "one flat tone per lane"
+    for a, b in itertools.pairwise(sorted(tones)):
+        assert tones[a] != tones[b]
+
+
+def test_the_green_is_mowed_in_alternating_diagonal_stripes(two_cycles: dict) -> None:
+    mowed = two_cycles["holds"][0]
+    bands: dict[int, set[tuple[int, ...]]] = {}
+    split = 0
+    for row, column in full_tiles(mkcourse.UNCUT_GREEN):
+        if (row + column) % 2 == 0:  # wholly inside one stripe
+            bands.setdefault((row + column) // 2, set()).update(colours_of(mowed, row, column))
+        else:  # half in one stripe, half in the next
+            pixels = tile(mowed, row, column)
+            assert len(colours_of(mowed, row, column)) == 2
+            assert not np.array_equal(pixels[0, 0], pixels[7, 7])
+            split += 1
+    assert split > 0
+    assert all(len(colours) == 1 for colours in bands.values()), "one flat tone per stripe"
+    for a, b in itertools.pairwise(sorted(bands)):
+        assert bands[a] != bands[b]
+    light_fairway = max(sum(map(sum, colours_of(mowed, r, c))) for r, c in full_tiles(1))
+    assert max(sum(map(sum, colours)) for colours in bands.values()) > light_fairway
+
+
+def test_the_mower_faces_all_six_ways_and_walks(two_cycles: dict) -> None:
+    looks = two_cycles["looks"]
+    assert sorted(looks) == list(range(6))
+    assert all(len(steps) == 2 for steps in looks.values()), "two walking steps"
+    assert len(set().union(*looks.values())) == 12, "and no two headings look alike"
 
 
 def test_the_mower_reaches_the_green_without_crossing_water(two_cycles: dict) -> None:

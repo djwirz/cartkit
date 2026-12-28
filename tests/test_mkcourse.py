@@ -1,4 +1,4 @@
-"""Tests for tools/mkcourse.py, the golf hole drawing to ROM data (ADR 0013, 0015)."""
+"""Tests for tools/mkcourse.py, the golf hole drawing to ROM data (ADR 0013, 0015, 0016)."""
 
 from pathlib import Path
 
@@ -25,19 +25,22 @@ def island(bridge: str = "cc") -> list[str]:
     cells = [["."] * 32 for _ in range(30)]
     for row in range(4, 8):
         cells[row][12:16] = "GGGG"
-    for row in range(10, 14):
+    for row in range(14, 18):
         cells[row] = ["w"] * 32
         cells[row][14 : 14 + len(bridge)] = bridge
-    for row in range(18, 22):
+    for row in range(21, 25):
         cells[row][12:16] = "gggg"
     return ["".join(row) for row in cells]
 
 
 def test_the_route_mows_the_fairway_then_crosses_the_bridge_to_the_green() -> None:
-    legs = mkcourse.route(island())
+    legs, events = mkcourse.route(island())
     cutting = [code for code, _ in legs if code in (mkcourse.UP, mkcourse.DOWN)]
-    assert cutting == [mkcourse.UP, mkcourse.DOWN] * 2
+    assert cutting == [mkcourse.UP, mkcourse.DOWN]  # the fairway; the green is by events
     assert (mkcourse.RIGHT | mkcourse.TRAVEL, 16) in legs  # over to the bridge
+    diagonals = {mkcourse.UP_RIGHT | mkcourse.TRAVEL, mkcourse.DOWN_LEFT | mkcourse.TRAVEL}
+    assert diagonals <= {code for code, _ in legs}
+    assert events
 
 
 def test_the_way_to_the_green_must_be_a_bridge() -> None:
@@ -50,12 +53,31 @@ def test_the_green_cannot_share_an_area_with_water() -> None:
         mkcourse.attribute_table(drawing((2, 2, "G"), (3, 3, "w")))
 
 
+def test_every_half_of_every_green_tile_ends_up_cut() -> None:
+    lines = island()
+    _, events = mkcourse.route(lines)
+    final = {at: tile for _, at, tile in events}
+    green = [(r, c) for r in range(30) for c in range(32) if lines[r][c] == "G"]
+    assert sorted(final) == [r * 32 + c for r, c in green]
+    uncut_somewhere = {mkcourse.green_tile(s, a, b) for s in range(5) for a in range(3)
+                       for b in range(3) if mkcourse.UNTOUCHED in (a, b)}  # fmt: skip
+    assert not uncut_somewhere & set(final.values())
+
+
+def test_green_tiles_are_all_different_and_fit_after_the_others() -> None:
+    numbers = [mkcourse.green_tile(s, a, b) for s in range(5) for a in range(3) for b in range(3)]
+    assert len(set(numbers)) == 45
+    assert max(numbers) == mkcourse.MIXED + 29
+
+
 def test_the_real_hole_builds() -> None:
     course = mkcourse.build(COURSE_TXT)
     assert len(course.tiles) == 960
     assert len(course.attributes) == 64
     assert course.legs[0][0] == mkcourse.UP
     assert all(0 < length <= 255 for _, length in course.legs)
+    assert course.events == sorted(course.events, key=lambda event: event[0])
+    assert course.events[-1][0] < sum(length for _, length in course.legs)
 
 
 def test_outer_corners_of_grass_are_rounded() -> None:
@@ -83,7 +105,8 @@ def test_a_lopsided_tree_is_refused() -> None:
 
 
 def test_the_route_goes_up_across_and_back_off_the_bottom() -> None:
-    legs = mkcourse.route(drawing())
+    legs, events = mkcourse.route(drawing())
+    assert events == []
     assert legs == [
         (mkcourse.UP, 255 - 79),  # to just past the top of the grass
         (mkcourse.RIGHT | mkcourse.TRAVEL, 16),

@@ -46,7 +46,7 @@ TONE_LIGHT  = 10            ; left behind when driving up the screen
 TONE_DARK   = 20            ; left behind when driving down
 
 ROWS = 30                   ; rows of tiles on the screen
-FLAG_TILE = 7               ; the flag's two sprites: tiles 7 and 8
+FLAG_TILE = 1               ; the flag's two sprites: tiles 1 and 2
 
 ; The mower's position is the centre of its deck, in pixels.
 START_Y = 255               ; off the bottom of the screen: the mower drives in and out
@@ -58,10 +58,12 @@ PACE = 10
 
 ; Legs of the route: a direction and a length in pixels.
 END   = 0
-UP    = 1
+UP    = 1                   ; `heading` holds one of these, less 1
 DOWN  = 2
 RIGHT = 3
 LEFT  = 4
+UP_RIGHT  = 5
+DOWN_LEFT = 6
 TRAVEL_BIT = %10000000      ; set on a leg that drives without cutting
 
 ; What the ROM is doing (`state`).
@@ -101,7 +103,16 @@ tile_hi:     .res 1         ; video memory address being built
 tile_lo:     .res 1
 pointer:     .res 2         ; an address in the course map
 tone:        .res 1         ; TONE_LIGHT or TONE_DARK, for the row being cut
+walk:        .res 1         ; counts pixels driven; bit 3 picks the walking step
+odometer:    .res 2         ; pixels driven this mow, for the green's tile writes
+event:       .res 2         ; address of the next one in `green_events`
 grow_beat:   .res 1         ; a tile grows back on every other tick
+
+; The mower's sprite lists (tools/mkmower.py). Included up here so that the assembler
+; knows MOWER_SPRITES before it is used.
+.segment "RODATA"
+.include "mower.inc"
+FLAG_SLOT = MOWER_SPRITES * 4   ; the flag follows the mower in the sprite table
 
 .segment "OAM"
 oam:   .res 256             ; shadow sprite table at $0200
@@ -186,22 +197,22 @@ reset:
     inx
     bne @hide
 
-    ; The flag is two sprites in slots 6 and 7, after the mower's six, so that the
-    ; mower is drawn in front of it and the grass under it can still be mowed.
+    ; The flag is two sprites, after the mower's, so that the mower is drawn in front
+    ; of it and the grass under it can still be mowed.
     lda #FLAG_Y - 1
-    sta oam+24
+    sta oam+FLAG_SLOT+0
     lda #FLAG_Y + 7
-    sta oam+28
+    sta oam+FLAG_SLOT+4
     lda #FLAG_TILE
-    sta oam+25
+    sta oam+FLAG_SLOT+1
     lda #FLAG_TILE + 1
-    sta oam+29
+    sta oam+FLAG_SLOT+5
     lda #0
-    sta oam+26
-    sta oam+30
+    sta oam+FLAG_SLOT+2
+    sta oam+FLAG_SLOT+6
     lda #FLAG_X
-    sta oam+27
-    sta oam+31
+    sta oam+FLAG_SLOT+3
+    sta oam+FLAG_SLOT+7
 
     jsr start_mow
     lda #PACE
@@ -241,9 +252,15 @@ start_mow:
     sta mower_x
     lda #START_Y
     sta mower_y
-    lda #UP
+    lda #UP - 1
     sta heading
+    lda #<green_events
+    sta event
+    lda #>green_events
+    sta event+1
     lda #0
+    sta odometer
+    sta odometer+1
     sta leg
     lda route+1
     sta leg_left
@@ -258,48 +275,52 @@ drive:
     lda pace
     sta tick
     lda state
+    cmp #MOWING
+    beq @mow
     cmp #HOLDING
-    beq hold
-    cmp #GROWING
-    beq grow
+    bne @growing
+    jmp hold                ; too far away for a branch, which reaches 127 bytes
+@growing:
+    jmp grow
+@mow:
 
     ; Mowing: move one pixel along the route, and queue any tiles just reached.
     ldx leg
     lda route,x             ; this leg's direction
     and #<~TRAVEL_BIT
-    cmp #RIGHT
-    beq @right
-    cmp #LEFT
-    beq @left
-    sta heading
-    cmp #UP
-    beq @up
-    inc mower_y             ; down: larger Y is lower on the screen
+    tay
+    dey
+    sty heading             ; 0-5: it picks the step and the picture
+    lda mower_x
+    clc
+    adc step_x,y
+    sta mower_x
     lda mower_y
-    and #7
-    beq @cut                ; just entered the top line of a tile row
-    bne @advance
-@up:
-    dec mower_y
-    lda mower_y
-    and #7
-    cmp #7
-    bne @advance            ; not yet on the bottom line of a tile row
-@cut:
-    lda route,x
-    bmi @advance            ; bit 7 set: travelling, so nothing is cut
-    jsr cut_row             ; this uses X
-    jmp @advance
-@right:
-    inc mower_x             ; sideways: turns and the walk to the bridge cut nothing
-    jmp @advance
-@left:
-    dec mower_x
+    clc
+    adc step_y,y            ; larger Y is lower on the screen
+    sta mower_y
+    inc walk
 
-@advance:
+    lda route,x
+    bmi @events             ; bit 7 set: travelling, so no row is cut
+    lda mower_y             ; a cutting leg goes straight up or down
+    and #7
+    cpy #UP - 1
+    beq @up
+    cmp #0
+    beq @cut                ; just entered the top line of a tile row
+    bne @events
+@up:
+    cmp #7
+    bne @events             ; not yet on the bottom line of a tile row
+@cut:
+    jsr cut_row             ; this uses X
+@events:
+    jsr play_events         ; and so does this
+
+    ldx leg
     dec leg_left
     bne @done
-    ldx leg
     inx                     ; next leg: each is two bytes
     inx
     stx leg
@@ -314,6 +335,44 @@ drive:
     sta state
     lda #HOLD_TICKS
     sta hold_left
+    rts
+
+; The green's stripes run diagonally, so which tile to write and when was worked out at
+; build time: queues every entry of `green_events` due at this many pixels driven. An
+; entry is 5 bytes: pixels (low, high), video address (high, low), tile.
+play_events:
+    inc odometer
+    bne @next
+    inc odometer+1
+@next:
+    ldy #0
+    lda (event),y
+    cmp odometer
+    bne @done
+    iny
+    lda (event),y
+    cmp odometer+1
+    bne @done
+    iny
+    lda (event),y
+    sta tile_hi
+    iny
+    lda (event),y
+    sta tile_lo
+    iny
+    lda (event),y
+    tay
+    jsr queue_tile
+    lda #1
+    sta queue_ready         ; the NMI runs a frame later, so the queue is whole by then
+    lda event
+    clc
+    adc #5
+    sta event
+    bcc @next
+    inc event+1
+    bne @next               ; always: the list is not at the top of memory
+@done:
     rts
 
 hold:
@@ -431,7 +490,7 @@ cut_row:
 
     ldy #TONE_LIGHT
     lda heading
-    cmp #UP
+    cmp #UP - 1
     beq @tone
     ldy #TONE_DARK
 @tone:
@@ -496,60 +555,65 @@ queue_tile:
 @full:
     rts
 
-; Writes the six sprites (2 wide, 3 high) of the mower and person into the shadow
-; table. Facing up, the person is below the deck; facing down the whole picture is
-; mirrored top to bottom, so the person is above it.
+; Writes the mower and person into the shadow sprite table, from the list for the way
+; it faces and which foot is forward (tools/mkmower.py).
 place_sprites:
-    ldx #0                  ; offset into oam: 4 bytes per sprite
-    ldy #0                  ; sprite number 0-5
-@next:
+    lda walk
+    lsr a
+    lsr a
+    lsr a
+    lsr a                   ; bit 3 of `walk` is now in the carry flag
     lda heading
-    cmp #UP
-    bne @down
-    lda mower_y
-    clc
-    adc sprite_up,y
-    jsr store_y
-    lda sprite_palette,y
-    sta oam+2,x
-    jmp @rest
-@down:
-    lda mower_y
-    clc
-    adc sprite_down,y
-    jsr store_y
-    lda sprite_palette,y
-    ora #FLIP_V
-    sta oam+2,x
-@rest:
-    tya
-    clc
-    adc #1                  ; sprite tiles 1-6
-    sta oam+1,x
-    lda mower_x
-    clc
-    adc sprite_dx,y
-    sta oam+3,x
-    inx
-    inx
-    inx
-    inx
-    iny
-    cpy #6
-    bne @next
-    rts
+    rol a                   ; heading * 2 + step
+    asl a                   ; times 2: the table holds addresses
+    tax
+    lda mower_frames,x
+    sta pointer
+    lda mower_frames+1,x
+    sta pointer+1
 
-; Stores A as the Y byte of the sprite at oam+X (the PPU draws it one line lower, and
-; not at all from $EF up). Near the bottom edge the addition can pass 255 and come out as
-; a small number, which would draw the sprite at the top: hide it instead.
-store_y:
-    sta oam,x
-    bmi @done               ; 128 or more: did not wrap
-    lda mower_y
-    bpl @done               ; the mower is in the top half: a small number is right
+    ldy #0                  ; offset into both the list and oam: 4 bytes per sprite
+@next:
+    lda (pointer),y
+    cmp #HIDDEN
+    beq @hide
+    ; Y = mower_y + offset. The offset may be negative (bit 7 set), and the sum must
+    ; not wrap: a sprite past the bottom would come out at the top of the screen.
+    asl a                   ; carry = sign of the offset
+    lda (pointer),y
+    bcs @above
+    adc mower_y             ; carry is clear here
+    bcs @hide               ; passed 255
+    bcc @store
+@above:
+    clc
+    adc mower_y
+    bcc @hide               ; went below 0
+@store:
+    sta oam,y
+    iny
+    lda (pointer),y         ; tile
+    sta oam,y
+    iny
+    lda (pointer),y         ; attribute: palette and flip bits
+    sta oam,y
+    iny
+    lda (pointer),y
+    clc
+    adc mower_x
+    sta oam,y
+    iny
+    bne @check
+@hide:
     lda #$FF
-    sta oam,x
-@done:
+    sta oam,y
+    iny
+    iny
+    iny
+    iny
+@check:
+    cpy #MOWER_SPRITES * 4
+    bne @next
     rts
 
 nmi:
@@ -599,12 +663,9 @@ irq:
 .segment "RODATA"
 .include "course.inc"
 
-; Per sprite: offsets from the deck centre. The Y values are one less than where the
-; sprite appears. 256 - n is how to write "minus n" in a byte.
-sprite_dx:      .byte 256-8, 0, 256-8, 0, 256-8, 0
-sprite_up:      .byte 256-9, 256-9, 256-1, 256-1, 7, 7
-sprite_down:    .byte 7, 7, 256-1, 256-1, 256-9, 256-9
-sprite_palette: .byte 0, 0, 0, 0, 1, 1
+; How far each heading moves per tick: up, down, right, left, up-right, down-left.
+step_x: .byte 0, 0, 1, 256-1, 1, 256-1
+step_y: .byte 256-1, 1, 0, 0, 256-1, 1
 
 .include "palette.inc"
 

@@ -20,7 +20,7 @@ make clean
 How the loop works, how to set up Mesen on a Mac, and what was slow or wrong along the way: [docs/dev-loop.md](docs/dev-loop.md). What was built, how it was tested, and what went wrong: [docs/case-study.md](docs/case-study.md).
 
 ## The second ROM: a golf course that mows itself
-`mow` is being built as something to leave running and watch: a small person with a mower drives themself and lays down mowing stripes. So far they stripe an island golf hole, crossing a bridge to the green, drive off, let the grass grow back and start again, forever; diagonal stripes and close-up views are still to come ([spec](docs/mow-spec.md)).
+`mow` is being built as something to leave running and watch: a small person with a mower drives themself and lays down mowing stripes. So far they mow an island golf hole from above, in straight stripes on the near shore and diagonal ones on the green across the bridge, drive off, let the grass grow back and start again, forever; close-up views are still to come ([spec](docs/mow-spec.md)).
 
 ```
 make run ROM=mow     # build, then open build/mow.nes in Mesen
