@@ -1,7 +1,7 @@
 ; mow: a person with a mower works round an island golf hole with nobody at the
 ; controls. A round starts on the overview of the hole. For the tee, the fairway and the
 ; green in turn it wipes to a close view, mows it, and wipes back to the overview, which
-; shows what has been cut. The finished hole holds for a while, the grass grows back a few
+; shows what has been cut; from there the small mower walks on to the next section. The finished hole holds for a while, the grass grows back a few
 ; tiles at a time, and it starts again, forever.
 ; docs/mow-spec.md.
 ;
@@ -97,10 +97,12 @@ HOLDING = 1                 ; the finished stripes are left to be looked at
 GROWING = 2                 ; the grass comes back
 PAUSED  = 3                 ; the overview, before the round starts
 WIPING  = 4                 ; changing view
+WALKING = 5                 ; across the overview to the next section
 
 HOLD_TICKS    = 225         ; the finished hole: about half a minute
 SECTION_TICKS = 38          ; a finished close view: about five seconds
-PAUSE_TICKS   = 38          ; the overview between sections
+PAUSE_TICKS   = 38          ; the overview at the start of a round
+STAND_TICKS   = 15          ; about two seconds standing there before a walk
 
 ; The regrowth order comes from a 10-bit linear feedback shift register (LFSR): shift
 ; right, and if a 1 fell out, flip the bits in this mask. Starting from 1 it passes
@@ -329,16 +331,45 @@ start_pause:
     sta shown
     lda #>course_map
     sta shown+1
-    ; fall through
-pause_here:
     lda #PAUSED
     sta state
     lda #PAUSE_TICKS
     sta hold_left
     rts
 
+; Puts the small mower on the section just mowed, ready to walk to the next one. A walk
+; is a route like any other, with every leg travelling, so nothing is cut.
+start_walk:
+    ldx section             ; 1 or 2; the tables start at 1
+    lda walk_x-1,x
+    sta mower_x
+    lda walk_y-1,x
+    sta mower_y
+    txa
+    asl a
+    tax
+    lda walk_routes-2,x
+    sta route_ptr
+    lda walk_routes-1,x
+    sta route_ptr+1
+    lda #<no_events
+    sta event
+    lda #>no_events
+    sta event+1
+    lda #UP - 1
+    sta heading
+    lda #0
+    sta frames_base         ; the small drawings
+    sta mower_x_hi
+    sta mower_y_hi
+    sta leg
+    ldy #1
+    lda (route_ptr),y
+    sta leg_left
+    rts
+
 ; Called once a frame. A wipe moves every frame; everything else moves once every `pace`
-; frames: drive, hold, grow or wait, depending on `state`.
+; frames: drive, hold, grow or wait, depending on `state`. A walk is twice as brisk.
 drive:
     lda state
     cmp #WIPING
@@ -346,11 +377,22 @@ drive:
     jmp wipe
 @ticked:
     dec tick
-    bne @done
+    beq @due
+    rts
+@due:
     lda pace
+    ldx state
+    cpx #WALKING
+    bne @reload
+    lsr a
+    bne @reload
+    lda #1                  ; `pace` 1, as tests set it, cannot be halved
+@reload:
     sta tick
     lda state
     cmp #MOWING
+    beq @mow
+    cmp #WALKING
     beq @mow
     cmp #HOLDING
     bne @not_holding
@@ -423,6 +465,11 @@ drive:
 @done:
     rts
 @finish:
+    lda state
+    cmp #WALKING
+    bne @mowed
+    jmp to_section          ; arrived: wipe to the close view
+@mowed:
     lda #HOLDING
     sta state
     lda #SECTION_TICKS
@@ -432,7 +479,16 @@ drive:
 pause:
     dec hold_left
     bne @done
-    ldx section             ; on to the next section's close view
+    lda section
+    beq to_section          ; the tee is wiped to from the start; the others walked to
+    lda #WALKING
+    sta state
+@done:
+    rts
+
+; Wipes to the close view of the next section.
+to_section:
+    ldx section
     inx
     txa
     pha
@@ -444,8 +500,6 @@ pause:
     sta next_screen+1
     pla
     jmp start_wipe
-@done:
-    rts
 
 ; Begins a wipe to the view in A, whose screen data `next_screen` points at.
 start_wipe:
@@ -518,14 +572,19 @@ wipe:
     beq @overview
     jmp start_mow
 @overview:
-    lda #1                  ; nobody on the overview: put the mower below the screen
-    sta mower_y_hi
     inc section
     lda section
     cmp #SECTIONS
     beq @finished
-    jmp pause_here
+    jsr start_walk          ; the mower stands on the section it has just mowed
+    lda #PAUSED
+    sta state
+    lda #STAND_TICKS
+    sta hold_left
+    rts
 @finished:
+    lda #1                  ; nobody on the finished hole: put the mower below the screen
+    sta mower_y_hi
     lda #HOLDING
     sta state
     lda #HOLD_TICKS
@@ -1091,6 +1150,11 @@ view_events: .word tee_events, fairway_events, green_events
 view_x:      .byte TEE_START_X, FAIRWAY_START_X, GREEN_START_X
 view_y_lo:   .byte <TEE_START_Y, <FAIRWAY_START_Y, <GREEN_START_Y
 view_y_hi:   .byte >TEE_START_Y, >FAIRWAY_START_Y, >GREEN_START_Y
+
+; Where each walk starts, and its route.
+walk_x:      .byte WALK1_X, WALK2_X
+walk_y:      .byte WALK1_Y, WALK2_Y
+walk_routes: .word walk1_route, walk2_route
 
 ; The overview after each section.
 done_maps:   .word done_tee_map, done_fairway_map, done_map

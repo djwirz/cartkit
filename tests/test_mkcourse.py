@@ -101,6 +101,19 @@ def test_the_real_close_views_build(name: str) -> None:
     assert bool(view.events) == (name == "green")
 
 
+def test_the_walks_join_the_sections_without_mowing() -> None:
+    lines = mkcourse.parse(COURSE_TXT.read_text())
+    first, second = mkcourse.walks(lines)
+    for walk, start, end in ((first, "T", "g"), (second, "g", "GF")):
+        assert lines[walk.start_y // 8][walk.start_x // 8] in start
+        x, y = walk.start_x, walk.start_y
+        for code, length in walk.legs:
+            assert code & mkcourse.TRAVEL
+            dx, dy = mkcourse.STEPS[code & ~mkcourse.TRAVEL]
+            x, y = x + dx * length, y + dy * length
+        assert lines[y // 8][x // 8] in end
+
+
 def test_the_real_hole_builds() -> None:
     course = mkcourse.build(COURSE_TXT)
     assert len(course.tiles) == 960

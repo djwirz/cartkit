@@ -26,6 +26,7 @@ NAMES = ("tee", "fairway", "green")  # views 1, 2 and 3
 VIEWS = {name: mkcourse.build_close(ASSETS / f"{name}.txt") for name in NAMES}
 LINES = {name: mkcourse.parse((ASSETS / f"{name}.txt").read_text()) for name in NAMES}
 OVERVIEW_LINES = mkcourse.parse((ASSETS / "course.txt").read_text())
+OVERVIEW_WATER = {(r, c) for r in range(30) for c in range(32) if OVERVIEW_LINES[r][c] == "w"}
 # Screen tiles (row, column) that hold grass, of either height, and so can be mowed.
 UNCUT = range(mkcourse.UNCUT, mkcourse.LIGHT)
 
@@ -39,11 +40,12 @@ def of_kind(lines: list[str], kinds: str) -> set[tuple[int, int]]:
 
 
 QUEUE_MAX_BYTES = 16 * 3
-MOWING, HOLDING, GROWING, PAUSED, WIPING = 0, 1, 2, 3, 4
+MOWING, HOLDING, GROWING, PAUSED, WIPING, WALKING = 0, 1, 2, 3, 4, 5
 OVERVIEW, TEE, FAIRWAY, GREEN = 0, 1, 2, 3
 OFF_SCREEN_Y = 0xEF  # a sprite with this Y byte or more is not drawn
 MOWER_SPRITES = max(len(s) for scale in (1, 2) for s in mkmower.frames(scale=scale)[1])
 BOXES = mkmower.boxes(scale=2)
+SMALL_BOXES = mkmower.boxes()
 
 # Two whole cycles are run frame by frame, which takes longer than the usual limit.
 pytestmark = pytest.mark.timeout(120)
@@ -102,18 +104,33 @@ def tile(frame: np.ndarray, row: int, column: int) -> np.ndarray:
 
 def changed(a: np.ndarray, b: np.ndarray) -> set[tuple[int, int]]:
     """The screen tiles (row, column) that look different in two frames."""
+    differs = (a != b).any(axis=2).reshape(30, 8, 32, 8).any(axis=(1, 3))
+    return {(int(row), int(column)) for row, column in zip(*np.nonzero(differs), strict=True)}
+
+
+def under(x: int, y: int, box: tuple[int, int, int, int]) -> set[tuple[int, int]]:
+    """The screen tiles a mower's picture covers."""
+    left, top, right, bottom = box
     return {
         (row, column)
-        for row in range(30)
-        for column in range(32)
-        if not np.array_equal(tile(a, row, column), tile(b, row, column))
+        for row in range((y + top) // 8, (y + bottom) // 8 + 1)
+        for column in range((x + left) // 8, (x + right) // 8 + 1)
     }
 
 
+# Where the small mower stands at the end of the last walk, on the green.
+ARRIVED = under(
+    COURSE.walks[-1].start_x,
+    mkcourse.middle(OVERVIEW_LINES, "GF")[1],
+    SMALL_BOXES[0],
+)
+
+
 def changed_outside_sprites(a: np.ndarray, b: np.ndarray) -> set[int]:
-    """Tile columns that differ above row 8, where no wipe sprite but a flag stands."""
+    """Tile columns that differ above row 8, where no wipe sprite but a flag stands and
+    only the small mower, arriving on the green, can vanish."""
     flags = {(y // 8 + n, x // 8) for x, y in (COURSE.flag, VIEWS["green"].flag) for n in (0, 1)}
-    return {column for row, column in changed(a, b) - flags if row < 8}
+    return {column for row, column in changed(a, b) - flags - ARRIVED if row < 8}
 
 
 def sprite_ys(nes: NES, symbols: dict[str, int]) -> list[int]:
@@ -125,7 +142,7 @@ def two_cycles(symbols: dict[str, int]) -> dict:
     """Two whole rounds with the speed byte raised, watched every frame."""
     nes = boot()
     seen: dict = {"boot": nes.step().copy(), "wrapped": 0, "wet": set(), "looks": {}}
-    seen |= {"rounds": [], "regrown": [], "wipes": []}
+    seen |= {"rounds": [], "regrown": [], "wipes": [], "walks": [], "finished": []}
     water = {view: of_kind(LINES[name], "w") for view, name in enumerate(NAMES, 1)}
     fast(nes, symbols)
     state = PAUSED
@@ -143,6 +160,14 @@ def two_cycles(symbols: dict[str, int]) -> dict:
         if previous == WIPING and state != WIPING:
             frame = nes.step(frames=2).copy()
             seen["wipes"][-1]["to"] = frame
+        if state == WALKING:
+            if previous != WALKING:
+                seen["walks"].append({"from": previous_frame, "path": [], "queued": 0})
+            walk = seen["walks"][-1]
+            walk["path"].append((x, y))
+            walk["queued"] = max(walk["queued"], nes[symbols["queue_len"]])
+            walk["to"] = frame
+            seen["wet"] |= OVERVIEW_WATER & under(x, y, SMALL_BOXES[nes[symbols["heading"]]])
         if state == MOWING:
             heading = nes[symbols["heading"]]
             left, top, right, bottom = BOXES[heading]
@@ -166,6 +191,7 @@ def two_cycles(symbols: dict[str, int]) -> dict:
             seen["hold_sprites"] = sprite_ys(nes, symbols)
         if previous == WIPING and state == HOLDING:  # the finished hole
             seen["rounds"].append(done)
+            seen["finished"].append(sprite_ys(nes, symbols))
             done = {}
         if previous == GROWING and state == PAUSED:
             seen["regrown"].append(nes.step(frames=2).copy())
@@ -281,11 +307,33 @@ def test_the_green_is_striped_in_wide_diagonals(two_cycles: dict) -> None:
 
 def test_the_overview_shows_the_sections_done_so_far(two_cycles: dict) -> None:
     backs = [two_cycles["wipes"][n]["to"] for n in (1, 3, 5)]
+    standing = [under(w.start_x, w.start_y, SMALL_BOXES[0]) for w in COURSE.walks] + [set()]
     shown: set[tuple[int, int]] = set()
-    for back, kind in zip(backs, "TgG"):
+    for back, kind, mower in zip(backs, "TgG", standing, strict=True):
         shown |= of_kind(OVERVIEW_LINES, kind + ("F" if kind == "G" else ""))
         flag = {(COURSE.flag[1] // 8 + n, COURSE.flag[0] // 8) for n in (0, 1)}
-        assert changed(two_cycles["boot"], back) - flag == shown - flag
+        assert changed(two_cycles["boot"], back) - flag - mower == shown - flag - mower
+
+
+def test_the_mower_walks_to_the_next_section(two_cycles: dict) -> None:
+    walks = two_cycles["walks"]
+    assert len(walks) == 4  # to the fairway and to the green, twice
+    for walk, kinds in zip(walks, ("g", "GF") * 2, strict=True):
+        x, y = walk["path"][-1]
+        assert OVERVIEW_LINES[y // 8][x // 8] in kinds
+    assert all(w["path"][-1][1] < w["path"][0][1] for w in walks), "up the hole"
+
+
+def test_walking_cuts_nothing(two_cycles: dict) -> None:
+    for walk in two_cycles["walks"]:
+        assert walk["queued"] == 0
+        ends = (walk["path"][0], walk["path"][-1])
+        mower = set().union(*(under(x, y, SMALL_BOXES[0]) for x, y in ends))
+        assert changed(walk["from"], walk["to"]) <= mower
+
+
+def test_nobody_stands_on_the_finished_hole(two_cycles: dict) -> None:
+    assert all(y >= OFF_SCREEN_Y for ys in two_cycles["finished"] for y in ys)
 
 
 def test_the_mower_faces_every_way_it_drives_and_walks(two_cycles: dict) -> None:

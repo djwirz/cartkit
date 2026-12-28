@@ -14,7 +14,8 @@ the close views of tee, fairway and green, mowed by the double-size mower (ADR 0
 
 The output is an assembly include. For the overview: its map (960 tile numbers and the
 64 attribute bytes that pick a palette for each 16x16 area) as it is at the start of a
-round and after each section is done. For each close view: its map, the mower's route
+round and after each section is done, and the two walks the small mower takes across it,
+from the tee to the fairway and from the fairway to the green. For each close view: its map, the mower's route
 and, for the green's diagonal stripes, the list of tiles to write as the mower goes
 (ADR 0016). Trees are 16x16 and must sit on even columns and rows.
 
@@ -23,6 +24,7 @@ Usage: python tools/mkcourse.py course.txt --tee tee.txt --fairway fairway.txt
 """
 
 import argparse
+import itertools
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -83,6 +85,14 @@ class Course:
     attributes: bytes
     flag: tuple[int, int]
     done: list[bytes]  # after the tee, after the fairway too, and after the green too
+    walks: list["Walk"]
+
+
+@dataclass
+class Walk:
+    start_x: int
+    start_y: int
+    legs: list[tuple[int, int]]
 
 
 @dataclass
@@ -258,9 +268,9 @@ class _Route:
     """Collects legs while keeping track of where the mower is. Every pixel of every
     leg is checked: the mower's picture, which differs by heading, must miss hazards."""
 
-    def __init__(self, lines: list[str], x: int) -> None:
+    def __init__(self, lines: list[str], x: int, scale: int = 2) -> None:
         self.lines = lines
-        self.boxes = mkmower.boxes(scale=2)
+        self.boxes = mkmower.boxes(scale=scale)
         top = min(box[1] for box in self.boxes)
         # Far enough down that none of the mower shows, far enough up that all of it does.
         self.edge_y = max(EDGE_Y, HEIGHT - top)
@@ -369,6 +379,27 @@ def done_maps(lines: list[str]) -> list[bytes]:
     return maps
 
 
+def middle(lines: list[str], kinds: str) -> tuple[int, int]:
+    """The pixel in the middle of the overview's grass of these kinds."""
+    cells = [(r, c) for r in range(ROWS) for c in range(COLUMNS) if lines[r][c] in kinds]
+    if not cells:
+        raise CourseError(f"the overview needs grass marked {kinds!r} to walk to")
+    rows, columns = [r for r, _ in cells], [c for _, c in cells]
+    return (min(columns) + max(columns) + 1) * 4, (min(rows) + max(rows) + 1) * 4
+
+
+def walks(lines: list[str]) -> list[Walk]:
+    """From the tee to the fairway, and on to the green, without mowing."""
+    stops = [middle(lines, kinds) for kinds in ("T", "g", "GF")]
+    out = []
+    for (x, y), end in itertools.pairwise(stops):
+        plan = _Route(lines, x, scale=1)
+        plan.y = y
+        plan.go_to(*end)
+        out.append(Walk(x, y, plan.legs))
+    return out
+
+
 def _flag(lines: list[str]) -> tuple[int, int] | None:
     flags = [(c * 8, r * 8) for r in range(ROWS) for c in range(COLUMNS) if lines[r][c] == "F"]
     if len(flags) > 1:
@@ -386,6 +417,7 @@ def build(path: Path) -> Course:
         attributes=attribute_table(lines),
         flag=flag,
         done=done_maps(lines),
+        walks=walks(lines),
     )
 
 
@@ -462,6 +494,11 @@ def render(course: Course, views: dict[str, Close]) -> str:
     text += _map("course_map", course.tiles, course.attributes)
     for label, tiles in zip(("done_tee_map", "done_fairway_map", "done_map"), course.done):
         text += _map(label, tiles, course.attributes)
+    text += "; The walks across the overview, and the empty list of tiles they write.\n"
+    for n, walk in enumerate(course.walks, 1):
+        text += f"WALK{n}_X = {walk.start_x}\nWALK{n}_Y = {walk.start_y}\n"
+        text += f"walk{n}_route:\n{_legs(walk.legs)}\n    .byte {END}\n"
+    text += "no_events:\n    .word $FFFF\n\n"
     for name, view in views.items():
         events = "".join(
             f"    .word {when}\n    .byte ${0x20 | at >> 8:02X}, ${at & 0xFF:02X}, {tile}\n"

@@ -8,7 +8,7 @@ Items marked **(unverified)** were not checked by running code or against a sour
 
 ## 1. What you see
 
-Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going.** Today it shows all of this except the walk across the map and night (section 7); between sections the overview is a still picture.
+Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going.** Today it shows all of this except night (section 7).
 
 ![Mock-up of a whole round](mow/journey.gif)
 
@@ -88,7 +88,7 @@ The background is a grid of 32x30 tiles of 8x8 pixels, held in the PPU's *nameta
 
 ## 5. The route
 
-Routes are lists in the ROM of straight legs and turns; there is no path finding while running. Each close view has its own drawing and route (`roms/mow/assets/tee.txt`, `fairway.txt`, `green.txt`): lanes up and down for the tee and fairway, and for the green diagonals reached by the bridge, with the tiles to write listed at build time ([ADR 0013](adr/0013-course-as-text.md), [ADR 0016](adr/0016-diagonal-stripes-as-a-generated-write-list.md)). Nothing is mowed on the overview: its stripes come from four maps made at build time from `course.txt`, one for each stage of a round. Only grass tiles change. The build fails if the mower would drive over sand, water or a tree.
+Routes are lists in the ROM of straight legs and turns; there is no path finding while running. Each close view has its own drawing and route (`roms/mow/assets/tee.txt`, `fairway.txt`, `green.txt`): lanes up and down for the tee and fairway, and for the green diagonals reached by the bridge, with the tiles to write listed at build time ([ADR 0013](adr/0013-course-as-text.md), [ADR 0016](adr/0016-diagonal-stripes-as-a-generated-write-list.md)). Nothing is mowed on the overview: its stripes come from four maps made at build time from `course.txt`, one for each stage of a round, and the small mower's two walks across it are routes of travel legs made from the same drawing. Only grass tiles change. The build fails if the mower would drive over sand, water or a tree.
 
 ## 6. Testing
 
@@ -106,7 +106,7 @@ Routes are lists in the ROM of straight legs and turns; there is no path finding
 6. **The journey**, in three parts:
    - 6a (built): the wipe, and the close view of the tee with the double-size mower.
    - 6b (built): the close views of the fairway and green. Every section is now mowed close up, and a round is just under ten minutes at the shipped pace.
-   - 6c: the walk across the map.
+   - 6c (built): the walk across the map, from tee to fairway and from fairway to green.
 7. **Night.**
 8. **The installation finish.** Leaving it running on a Mac (checked), README and GIF. Then the full mower theme for the website.
 
