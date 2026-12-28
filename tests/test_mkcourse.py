@@ -70,11 +70,29 @@ def test_green_tiles_are_all_different_and_fit_after_the_others() -> None:
     assert max(numbers) == mkcourse.MIXED + 29
 
 
+def test_the_overview_tee_is_left_for_its_close_view() -> None:
+    lines = drawing((20, 12, "T"), (20, 13, "T"), (20, 14, "T"), (20, 15, "T"))
+    assert mkcourse.lanes(lines, "g") == mkcourse.lanes(drawing(), "g")
+    done = mkcourse.done_tiles(lines)
+    differs = [n for n, (a, b) in enumerate(zip(done, mkcourse.tile_map(lines))) if a != b]
+    assert differs == [20 * 32 + c for c in (12, 13, 14, 15)]
+    assert done[20 * 32 + 13] != done[20 * 32 + 14], "stripes as wide as a lane"
+
+
+def test_the_real_tee_builds() -> None:
+    tee = mkcourse.build_close(COURSE_TXT.with_name("tee.txt"))
+    assert len(tee.tiles) == 960
+    assert len(tee.markers) == 2
+    assert tee.start_y > 255, "the big mower starts wholly below the screen"
+    cutting = [code for code, _ in tee.legs if code in (mkcourse.UP, mkcourse.DOWN)]
+    assert cutting.count(mkcourse.UP) >= 3
+
+
 def test_the_real_hole_builds() -> None:
     course = mkcourse.build(COURSE_TXT)
     assert len(course.tiles) == 960
     assert len(course.attributes) == 64
-    assert course.legs[0][0] == mkcourse.UP
+    assert course.legs[0][0] == mkcourse.UP | mkcourse.TRAVEL
     assert all(0 < length <= 255 for _, length in course.legs)
     assert course.events == sorted(course.events, key=lambda event: event[0])
     assert course.events[-1][0] < sum(length for _, length in course.legs)
@@ -108,10 +126,11 @@ def test_the_route_goes_up_across_and_back_off_the_bottom() -> None:
     legs, events = mkcourse.route(drawing())
     assert events == []
     assert legs == [
-        (mkcourse.UP, 255 - 79),  # to just past the top of the grass
+        (mkcourse.UP | mkcourse.TRAVEL, 256 - 112),  # up to the foot of the grass
+        (mkcourse.UP, 112 - 79),  # to just past the top of the grass
         (mkcourse.RIGHT | mkcourse.TRAVEL, 16),
         (mkcourse.DOWN, 112 - 79),  # to just past the bottom of the grass
-        (mkcourse.DOWN | mkcourse.TRAVEL, 255 - 112),  # and drive off
+        (mkcourse.DOWN | mkcourse.TRAVEL, 256 - 112),  # and drive off
     ]
 
 

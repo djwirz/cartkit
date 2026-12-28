@@ -1,6 +1,7 @@
-; mow: a person with a mower drives round an island golf hole with nobody at the
-; controls, leaving light and dark stripes and then leaving the screen. The stripes hold
-; for a while, the grass grows back a few tiles at a time, and it starts again, forever.
+; mow: a person with a mower works round an island golf hole with nobody at the
+; controls. A round starts on the overview of the hole, wipes to a close view of the tee,
+; mows it, wipes back, then mows the fairway and green from the map. The stripes hold for
+; a while, the grass grows back a few tiles at a time, and it starts again, forever.
 ; docs/mow-spec.md.
 ;
 ; The frame loop is the one from ADR 0009: the NMI handler (fired by the PPU when
@@ -9,7 +10,8 @@
 ; so the main loop writes down which tiles to change and the NMI handler changes them.
 ;
 ; Hardware registers used (see docs/mow-spec.md section 4 for sources):
-;   PPUCTRL   $2000  bit 7 = NMI at vblank, bit 3 = sprite tiles from table 1
+;   PPUCTRL   $2000  bit 7 = NMI at vblank, bit 3 = sprite tiles from table 1,
+;                    bit 2 = PPUDATA moves down a column (32) instead of along (1)
 ;   PPUMASK   $2001  what to draw
 ;   PPUSTATUS $2002  bit 7 = "in vertical blank" (cleared when read)
 ;   OAMADDR   $2003  where in sprite memory the next write goes
@@ -33,6 +35,7 @@ OAMDMA    = $4014
 APU_FRAME = $4017
 
 PPUCTRL_RUN  = %10001000    ; NMI on; sprites from pattern table 1; background from 0
+PPUCTRL_DOWN = %00000100    ; added while writing a column
 PPUMASK_SHOW = %00011110    ; show background and sprites, including the leftmost 8 px
 
 ; The hole itself is drawn in roms/mow/assets/course.txt and turned into course.inc by
@@ -47,9 +50,24 @@ TONE_DARK   = 20            ; left behind when driving down
 
 ROWS = 30                   ; rows of tiles on the screen
 FLAG_TILE = 1               ; the flag's two sprites: tiles 1 and 2
+MARKER_TILE = 3             ; a tee marker
 
-; The mower's position is the centre of its deck, in pixels.
-START_Y = 255               ; off the bottom of the screen: the mower drives in and out
+; The mower's position is the centre of its deck, in pixels. It is 16 bits wide (a high
+; byte of 1 means "256 and more", $FF means "negative") so that the mower can be wholly
+; off any side of the screen.
+
+; The views (`view`). Each has its own map and route, in the tables at the end.
+OVERVIEW = 0
+TEE      = 1
+
+; The wipe: the new screen is written over the old one a strip of two tile columns at a
+; time, behind the mower, which crosses at this height (ADR 0017).
+WIPE_Y      = 120
+WIPE_FROM   = 256 - 48      ; low byte of x = -48
+WIPE_TO     = 48            ; low byte of x = 304
+WIPE_SPEED  = 2             ; pixels a frame
+STRIPS      = 16
+STRIP_BYTES = 68            ; 2 columns of 30 tiles, then 8 attribute bytes
 
 ; Frames per tick. Everything moves on this one clock: a tick drives the mower one pixel,
 ; counts down the hold, or half grows a tile back. 10 makes a full mow of the island take three to four minutes
@@ -70,8 +88,12 @@ TRAVEL_BIT = %10000000      ; set on a leg that drives without cutting
 MOWING  = 0
 HOLDING = 1                 ; the finished stripes are left to be looked at
 GROWING = 2                 ; the grass comes back
+PAUSED  = 3                 ; the overview, before the round starts
+WIPING  = 4                 ; changing view
 
-HOLD_TICKS = 180            ; about half a minute
+HOLD_TICKS  = 180           ; about half a minute
+TEE_TICKS   = 30            ; about five seconds
+PAUSE_TICKS = 30
 
 ; The regrowth order comes from a 10-bit linear feedback shift register (LFSR): shift
 ; right, and if a 1 fell out, flip the bits in this mask. Starting from 1 it passes
@@ -92,7 +114,9 @@ pace:        .res 1         ; frames per pixel
 tick:        .res 1         ; frames left until the next pixel
 mower_x:     .res 1
 mower_y:     .res 1
-heading:     .res 1         ; UP or DOWN: which way the sprites face and the stripe tone
+mower_x_hi:  .res 1
+mower_y_hi:  .res 1
+heading:     .res 1         ; direction - 1: which way the sprites face and the stripe tone
 leg:         .res 1         ; offset of the current leg in `route`
 leg_left:    .res 1         ; pixels left in this leg
 state:       .res 1         ; MOWING, HOLDING or GROWING
@@ -107,18 +131,35 @@ walk:        .res 1         ; counts pixels driven; bit 3 picks the walking step
 odometer:    .res 2         ; pixels driven this mow, for the green's tile writes
 event:       .res 2         ; address of the next one in `green_events`
 grow_beat:   .res 1         ; a tile grows back on every other tick
+view:        .res 1         ; OVERVIEW or TEE: what is on screen, and being mowed
+next_view:   .res 1         ; during a wipe, what is replacing it
+shown:       .res 2         ; address of the screen data on show
+next_screen: .res 2         ; and of the one wiping over it
+map:         .res 2         ; the uncut map of `view`: says what is grass
+route_ptr:   .res 2         ; the route of `view`
+old_pointer: .res 2         ; attribute bytes of the screen being wiped away
+frames_base: .res 1         ; 0, or CLOSE_FRAMES for the double-size mower
+strip:       .res 1         ; strips of the wipe built so far
+strip_ready: .res 1         ; set by the main loop when `strip_buf` is complete
+strip_col:   .res 1         ; its left tile column
+strip_attr:  .res 1         ; low byte of the address of its first attribute byte
+count:       .res 1         ; loop counter
+temp:        .res 1
+temp_hi:     .res 1
 
 ; The mower's sprite lists (tools/mkmower.py). Included up here so that the assembler
 ; knows MOWER_SPRITES before it is used.
 .segment "RODATA"
 .include "mower.inc"
-FLAG_SLOT = MOWER_SPRITES * 4   ; the flag follows the mower in the sprite table
+EXTRA_SLOT = MOWER_SPRITES * 4  ; flag and markers follow the mower in the sprite table
+EXTRAS = 4
 
 .segment "OAM"
 oam:   .res 256             ; shadow sprite table at $0200
 
 .segment "BSS"
 queue: .res QUEUE_MAX * 3   ; entries of: address high, address low, tile number
+strip_buf: .res STRIP_BYTES
 
 .segment "CODE"
 
@@ -169,8 +210,8 @@ reset:
     cpx #32
     bne @palette
 
-    ; Copy the hole into the first nametable: 960 tile numbers then the 64 attribute
-    ; bytes, 4 pages from $2000. The other nametable is never shown (no scrolling).
+    ; Copy the overview into the first nametable: 960 tile numbers then the 64 attribute
+    ; bytes, 4 pages from $2000. Later screens are wiped over it, strip by strip.
     lda #<course_map
     sta pointer
     lda #>course_map
@@ -197,24 +238,10 @@ reset:
     inx
     bne @hide
 
-    ; The flag is two sprites, after the mower's, so that the mower is drawn in front
-    ; of it and the grass under it can still be mowed.
-    lda #FLAG_Y - 1
-    sta oam+FLAG_SLOT+0
-    lda #FLAG_Y + 7
-    sta oam+FLAG_SLOT+4
-    lda #FLAG_TILE
-    sta oam+FLAG_SLOT+1
-    lda #FLAG_TILE + 1
-    sta oam+FLAG_SLOT+5
-    lda #0
-    sta oam+FLAG_SLOT+2
-    sta oam+FLAG_SLOT+6
-    lda #FLAG_X
-    sta oam+FLAG_SLOT+3
-    sta oam+FLAG_SLOT+7
-
-    jsr start_mow
+    lda #OVERVIEW
+    sta view
+    jsr start_mow           ; puts the mower at its start, off screen
+    jsr start_pause
     lda #PACE
     sta pace
     sta tick
@@ -245,31 +272,66 @@ main_loop:
     jsr place_sprites
     jmp main_loop
 
-; Puts every value a mow uses back to its starting point. Called at boot and again each
-; time the grass has grown back, so that every cycle is the same.
+; Puts every value a mow uses back to its starting point, for the view in `view`.
 start_mow:
-    lda #START_X
+    ldx view
+    lda view_x,x
     sta mower_x
-    lda #START_Y
+    lda view_y_lo,x
     sta mower_y
+    lda view_y_hi,x
+    sta mower_y_hi
+    lda view_frames,x
+    sta frames_base
+    txa
+    asl a                   ; the address tables hold two bytes a view
+    tax
+    lda view_map,x
+    sta map
+    lda view_map+1,x
+    sta map+1
+    lda view_route,x
+    sta route_ptr
+    lda view_route+1,x
+    sta route_ptr+1
+    lda view_events,x
+    sta event
+    lda view_events+1,x
+    sta event+1
     lda #UP - 1
     sta heading
-    lda #<green_events
-    sta event
-    lda #>green_events
-    sta event+1
     lda #0
+    sta mower_x_hi
     sta odometer
     sta odometer+1
     sta leg
-    lda route+1
+    ldy #1
+    lda (route_ptr),y
     sta leg_left
     lda #MOWING
     sta state
     rts
 
-; One tick every `pace` frames: drive, hold or grow, depending on `state`.
+; The start of a round: the overview, uncut, with nobody on it yet.
+start_pause:
+    lda #<course_map
+    sta shown
+    lda #>course_map
+    sta shown+1
+    lda #PAUSED
+    sta state
+    lda #PAUSE_TICKS
+    sta hold_left
+    rts
+
+; Called once a frame. A wipe moves every frame; everything else moves once every `pace`
+; frames: drive, hold, grow or wait, depending on `state`.
 drive:
+    lda state
+    cmp #WIPING
+    bne @ticked
+    jmp wipe
+@ticked:
     dec tick
     bne @done
     lda pace
@@ -278,34 +340,50 @@ drive:
     cmp #MOWING
     beq @mow
     cmp #HOLDING
-    bne @growing
+    bne @not_holding
     jmp hold                ; too far away for a branch, which reaches 127 bytes
-@growing:
+@not_holding:
+    cmp #GROWING
+    bne @paused
     jmp grow
+@paused:
+    jmp pause
 @mow:
 
     ; Mowing: move one pixel along the route, and queue any tiles just reached.
-    ldx leg
-    lda route,x             ; this leg's direction
+    ldy leg
+    lda (route_ptr),y       ; this leg's direction
     and #<~TRAVEL_BIT
-    tay
-    dey
-    sty heading             ; 0-5: it picks the step and the picture
-    lda mower_x
+    tax
+    dex
+    stx heading             ; 0-5: it picks the step and the picture
+    lda step_x,x            ; -1 is $FF: take 1 from the high byte, then add 255
+    bpl @x
+    dec mower_x_hi
+@x:
     clc
-    adc step_x,y
+    adc mower_x
     sta mower_x
-    lda mower_y
+    bcc @y_step
+    inc mower_x_hi
+@y_step:
+    lda step_y,x            ; larger Y is lower on the screen
+    bpl @y
+    dec mower_y_hi
+@y:
     clc
-    adc step_y,y            ; larger Y is lower on the screen
+    adc mower_y
     sta mower_y
+    bcc @moved
+    inc mower_y_hi
+@moved:
     inc walk
 
-    lda route,x
+    lda (route_ptr),y
     bmi @events             ; bit 7 set: travelling, so no row is cut
     lda mower_y             ; a cutting leg goes straight up or down
     and #7
-    cpy #UP - 1
+    cpx #UP - 1
     beq @up
     cmp #0
     beq @cut                ; just entered the top line of a tile row
@@ -314,27 +392,201 @@ drive:
     cmp #7
     bne @events             ; not yet on the bottom line of a tile row
 @cut:
-    jsr cut_row             ; this uses X
+    jsr cut_row
 @events:
-    jsr play_events         ; and so does this
+    jsr play_events
 
-    ldx leg
     dec leg_left
     bne @done
-    inx                     ; next leg: each is two bytes
-    inx
-    stx leg
-    lda route,x
+    ldy leg
+    iny                     ; next leg: each is two bytes
+    iny
+    sty leg
+    lda (route_ptr),y
     beq @finish             ; END
-    lda route+1,x
+    iny
+    lda (route_ptr),y
     sta leg_left
 @done:
     rts
 @finish:
     lda #HOLDING
     sta state
-    lda #HOLD_TICKS
+    ldx view
+    lda view_hold,x
     sta hold_left
+    rts
+
+pause:
+    dec hold_left
+    bne @done
+    lda #<tee_map
+    sta next_screen
+    lda #>tee_map
+    sta next_screen+1
+    lda #TEE
+    jmp start_wipe
+@done:
+    rts
+
+; Begins a wipe to the view in A, whose screen data `next_screen` points at.
+start_wipe:
+    sta next_view
+    lda #WIPING
+    sta state
+    lda #0
+    sta strip
+    sta mower_y_hi
+    lda #WIPE_Y
+    sta mower_y
+    lda #WIPE_FROM
+    sta mower_x
+    lda #$FF
+    sta mower_x_hi
+    lda #RIGHT - 1
+    sta heading
+    lda #CLOSE_FRAMES
+    sta frames_base
+    rts
+
+; One frame of the wipe: move the mower, and once it is over a strip, build that strip.
+wipe:
+    lda mower_x
+    clc
+    adc #WIPE_SPEED
+    sta mower_x
+    bcc @walk
+    inc mower_x_hi
+@walk:
+    inc walk
+    inc walk
+    lda strip
+    cmp #STRIPS
+    bcs @moved
+    ; Strip n is due once the mower's centre has passed its right edge, (n + 1) * 16.
+    ; The last edge is 256, which needs the second byte.
+    clc
+    adc #1
+    ldx #0
+    stx temp_hi
+    asl a
+    asl a
+    asl a
+    asl a
+    rol temp_hi             ; the bit that fell out of the last shift
+    sta temp
+    lda mower_x             ; 16-bit x - edge: negative means not there yet
+    sec
+    sbc temp
+    lda mower_x_hi
+    sbc temp_hi
+    bmi @moved
+    jsr build_strip
+    inc strip
+@moved:
+    lda mower_x_hi
+    cmp #1
+    bne @done
+    lda mower_x
+    cmp #WIPE_TO
+    bcc @done
+    lda next_screen         ; all across: the new view is what is on show
+    sta shown
+    lda next_screen+1
+    sta shown+1
+    lda next_view
+    sta view
+    jmp start_mow
+@done:
+    rts
+
+; Fills `strip_buf` with strip number `strip` of the next screen.
+build_strip:
+    lda strip
+    asl a
+    sta strip_col
+    lda strip
+    lsr a                   ; an attribute byte is 4 tiles wide: two strips share it
+    ora #$C0
+    sta strip_attr
+    ldx #0
+    lda strip_col
+    jsr copy_column
+    lda strip_col
+    clc
+    adc #1
+    jsr copy_column
+
+    ; The attribute table follows the 960 tile numbers.
+    lda next_screen
+    clc
+    adc #<960
+    sta pointer
+    lda next_screen+1
+    adc #>960
+    sta pointer+1
+    lda shown
+    clc
+    adc #<960
+    sta old_pointer
+    lda shown+1
+    adc #>960
+    sta old_pointer+1
+    lda strip
+    lsr a
+    tay
+@attribute:
+    lda strip
+    and #1
+    bne @both               ; the right strip: both halves of the byte are now new
+    ; The left strip: bits 0-1 and 4-5 colour the left half of the byte's 4x4 tiles.
+    ; Take those from the new screen and keep the rest as the old one has it.
+    lda (pointer),y
+    and #%00110011
+    sta temp
+    lda (old_pointer),y
+    and #%11001100
+    ora temp
+    jmp @store
+@both:
+    lda (pointer),y
+@store:
+    sta strip_buf,x
+    inx
+    tya
+    clc
+    adc #8                  ; the byte below
+    tay
+    cpx #STRIP_BYTES
+    bne @attribute
+    lda #1
+    sta strip_ready         ; last, so the NMI never sees half a strip
+    rts
+
+; Copies the 30 tiles of column A of the next screen to strip_buf,x.
+copy_column:
+    clc
+    adc next_screen
+    sta pointer
+    lda next_screen+1
+    adc #0
+    sta pointer+1
+    lda #ROWS
+    sta count
+    ldy #0
+@next:
+    lda (pointer),y
+    sta strip_buf,x
+    inx
+    lda pointer             ; down a row: 32 tiles on
+    clc
+    adc #32
+    sta pointer
+    bcc @same_page
+    inc pointer+1
+@same_page:
+    dec count
+    bne @next
     rts
 
 ; The green's stripes run diagonally, so which tile to write and when was worked out at
@@ -378,6 +630,16 @@ play_events:
 hold:
     dec hold_left
     bne @done
+    lda view
+    cmp #TEE
+    bne @grow
+    lda #<done_map          ; the tee is done: back to the overview, which shows it
+    sta next_screen
+    lda #>done_map
+    sta next_screen+1
+    lda #OVERVIEW
+    jmp start_wipe
+@grow:
     lda #GROWING
     sta state
     lda #1
@@ -389,7 +651,7 @@ hold:
 
 ; Grows back one tile of grass, on every other tick. Each LFSR value v names tile
 ; n = v - 1 of the screen. Values that are not grass are passed over. When the sequence
-; comes back round to 1, every tile has been visited and the next mow starts.
+; comes back round to 1, every tile has been visited and the next round starts.
 grow:
     inc grow_beat
     lda grow_beat
@@ -450,14 +712,16 @@ grow:
     lda lfsr_lo
     cmp #1
     bne @more
-    jsr start_mow
+    jsr start_pause
 @more:
     rts
 
-; Cuts the 2 tiles of the lane at the tile row holding mower_y. Only grass changes: the
-; rough and everything else is left alone. A tile at (row, column) is number
-; row * 32 + column, at video address $2000 + that number.
+; Cuts the tiles of the lane (2 on the overview, 4 in a close view) at the tile row
+; holding mower_y. Only grass changes: the rough and everything else is left alone. A tile
+; at (row, column) is number row * 32 + column, at video address $2000 + that number.
 cut_row:
+    lda mower_y_hi
+    bne @done               ; below the screen
     lda mower_y
     lsr a
     lsr a
@@ -479,25 +743,30 @@ cut_row:
     asl a
     asl a
     sta tile_lo
+    ldx view
     lda mower_x
     sec
-    sbc #8                  ; left edge of the lane
+    sbc view_half,x         ; left edge of the lane
     lsr a
     lsr a
     lsr a                   ; A = column
     ora tile_lo             ; the low five bits of tile_lo are zero
     sta tile_lo
 
-    ldy #TONE_LIGHT
+    lda view_width,x
+    sta count
+    ldy view_up,x
     lda heading
     cmp #UP - 1
     beq @tone
-    ldy #TONE_DARK
+    ldy view_down,x
 @tone:
     sty tone
+@across:
     jsr cut_tile
     inc tile_lo             ; the tile to the right (never crosses a row)
-    jsr cut_tile
+    dec count
+    bne @across
     lda queue_len
     beq @done               ; nothing to write: the NMI must not see an empty queue
     lda #1
@@ -519,16 +788,16 @@ cut_tile:
 @done:
     rts
 
-; Returns in A what the course map holds for the screen tile at video address
+; Returns in A what the map of this view holds for the screen tile at video address
 ; tile_hi:tile_lo ($2000-$23BF).
 map_tile:
     lda tile_lo
     clc
-    adc #<course_map
+    adc map
     sta pointer
     lda tile_hi
     and #$03                ; drop the $20: 0-3 (AND leaves the carry alone)
-    adc #>course_map
+    adc map+1
     sta pointer+1
     ldy #0
     lda (pointer),y         ; indirect: read the byte that `pointer` points at
@@ -556,7 +825,9 @@ queue_tile:
     rts
 
 ; Writes the mower and person into the shadow sprite table, from the list for the way
-; it faces and which foot is forward (tools/mkmower.py).
+; it faces, which foot is forward and the size (tools/mkmower.py), then the flag and the
+; tee markers. A sprite that would fall off the screen is hidden: positions are one byte
+; in OAM, so it would otherwise come out on the far side.
 place_sprites:
     lda walk
     lsr a
@@ -565,6 +836,8 @@ place_sprites:
     lsr a                   ; bit 3 of `walk` is now in the carry flag
     lda heading
     rol a                   ; heading * 2 + step
+    clc
+    adc frames_base
     asl a                   ; times 2: the table holds addresses
     tax
     lda mower_frames,x
@@ -577,19 +850,20 @@ place_sprites:
     lda (pointer),y
     cmp #HIDDEN
     beq @hide
-    ; Y = mower_y + offset. The offset may be negative (bit 7 set), and the sum must
-    ; not wrap: a sprite past the bottom would come out at the top of the screen.
-    asl a                   ; carry = sign of the offset
+    ; Y = mower_y + offset, in 16 bits. X holds the high byte of the offset: $FF if it
+    ; is negative.
+    ldx #0
     lda (pointer),y
-    bcs @above
-    adc mower_y             ; carry is clear here
-    bcs @hide               ; passed 255
-    bcc @store
-@above:
+    bpl @y
+    dex
+@y:
     clc
     adc mower_y
-    bcc @hide               ; went below 0
-@store:
+    sta temp
+    txa
+    adc mower_y_hi
+    bne @hide               ; above or below the screen
+    lda temp
     sta oam,y
     iny
     lda (pointer),y         ; tile
@@ -598,10 +872,20 @@ place_sprites:
     lda (pointer),y         ; attribute: palette and flip bits
     sta oam,y
     iny
+    ldx #0                  ; X = mower_x + offset, the same way
     lda (pointer),y
+    bpl @x
+    dex
+@x:
     clc
     adc mower_x
     sta oam,y
+    txa
+    adc mower_x_hi
+    beq @placed
+    lda #$FF                ; off a side: move it below the screen
+    sta oam-3,y
+@placed:
     iny
     bne @check
 @hide:
@@ -614,19 +898,65 @@ place_sprites:
 @check:
     cpy #MOWER_SPRITES * 4
     bne @next
+
+    ; The flag and markers. Each belongs to a view, and shows if that view is what is
+    ; under it: during a wipe, the new one left of the last strip written.
+    ldx #0
+@extra:
+    lda state
+    cmp #WIPING
+    bne @current
+    lda extras+3,x
+    lsr a
+    lsr a
+    lsr a
+    lsr a                   ; which strip it stands in
+    cmp strip
+    bcs @current
+    lda next_view
+    jmp @compare
+@current:
+    lda view
+@compare:
+    cmp extras+4,x
+    beq @show
+    lda #$FF
+    bne @first              ; always
+@show:
+    lda extras,x
+@first:
+    sta oam,y
+    lda extras+1,x
+    sta oam+1,y
+    lda extras+2,x
+    sta oam+2,y
+    lda extras+3,x
+    sta oam+3,y
+    iny
+    iny
+    iny
+    iny
+    txa
+    clc
+    adc #5
+    tax
+    cpx #EXTRAS * 5
+    bne @extra
     rts
 
 nmi:
     pha
     txa
-    pha                     ; the queue loop uses X, and so does the main loop
+    pha                     ; the loops here use X and Y, and so does the main loop
+    tya
+    pha
     lda #0
     sta OAMADDR
     lda #>oam
     sta OAMDMA              ; copy the sprite table (the CPU waits)
 
     lda queue_ready
-    beq @scroll
+    beq @strip
     ldx #0
 @write:
     lda queue,x
@@ -643,6 +973,52 @@ nmi:
     lda #0
     sta queue_len
     sta queue_ready
+
+@strip:
+    lda strip_ready
+    beq @scroll
+    ; A strip of the wipe: two columns, each written top to bottom from one address.
+    lda #PPUCTRL_RUN | PPUCTRL_DOWN
+    sta PPUCTRL
+    ldx #0
+    lda #$20
+    sta PPUADDR
+    lda strip_col
+    sta PPUADDR
+@left:
+    lda strip_buf,x
+    sta PPUDATA
+    inx
+    cpx #ROWS
+    bne @left
+    lda #$20
+    sta PPUADDR
+    ldy strip_col
+    iny
+    sty PPUADDR
+@right:
+    lda strip_buf,x
+    sta PPUDATA
+    inx
+    cpx #ROWS * 2
+    bne @right
+    ldy strip_attr          ; its 8 attribute bytes are 8 apart, so each needs an address
+@attributes:
+    lda #$23
+    sta PPUADDR
+    sty PPUADDR
+    lda strip_buf,x
+    sta PPUDATA
+    inx
+    tya
+    clc
+    adc #8
+    tay
+    cpx #STRIP_BYTES
+    bne @attributes
+    lda #0
+    sta strip_ready
+
 @scroll:
     ; Setting PPUADDR moved the PPU's scroll position, so put it back.
     lda #PPUCTRL_RUN
@@ -652,6 +1028,8 @@ nmi:
     sta PPUSCROLL
     lda #1
     sta nmi_flag
+    pla
+    tay
     pla
     tax
     pla
@@ -666,6 +1044,27 @@ irq:
 ; How far each heading moves per tick: up, down, right, left, up-right, down-left.
 step_x: .byte 0, 0, 1, 256-1, 1, 256-1
 step_y: .byte 256-1, 1, 0, 0, 256-1, 1
+
+; One entry for each view: overview, tee.
+view_map:    .word course_map, tee_map
+view_route:  .word route, tee_route
+view_events: .word green_events, tee_events
+view_x:      .byte START_X, TEE_START_X
+view_y_lo:   .byte <START_Y, <TEE_START_Y
+view_y_hi:   .byte >START_Y, >TEE_START_Y
+view_frames: .byte 0, CLOSE_FRAMES
+view_width:  .byte 2, 4             ; tiles the mower cuts
+view_half:   .byte 8, 16            ; pixels from its centre to the lane's left edge
+view_up:     .byte TONE_LIGHT, TONE_DARK    ; the tee's first lane is a dark one
+view_down:   .byte TONE_DARK, TONE_LIGHT
+view_hold:   .byte HOLD_TICKS, TEE_TICKS
+
+; Sprites that stand still: Y (one less than where it shows), tile, attribute, X, view.
+extras:
+    .byte FLAG_Y - 1, FLAG_TILE, 0, FLAG_X, OVERVIEW
+    .byte FLAG_Y + 7, FLAG_TILE + 1, 0, FLAG_X, OVERVIEW
+    .byte MARKER1_Y - 1, MARKER_TILE, 1, MARKER1_X, TEE
+    .byte MARKER2_Y - 1, MARKER_TILE, 1, MARKER2_X, TEE
 
 .include "palette.inc"
 
