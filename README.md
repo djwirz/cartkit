@@ -78,7 +78,7 @@ CI runs `make test` on every pull request and keeps the built ROMs as an artifac
 
 ## What this is and isn't
 
-A hobby project for learning how the console works and for making it quick to change something and see it. There is no sound and no scrolling, it has only been run in emulators, and it uses no commercial ROMs or Nintendo art. It is not made or endorsed by Nintendo.
+A hobby project for learning how the console works and for making it quick to change something and see it. There is no sound, the only scrolling is the spaceship's drifting background, it has only been run in emulators, and it uses no commercial ROMs or Nintendo art. It is not made or endorsed by Nintendo.
 
 ## Licence
 
