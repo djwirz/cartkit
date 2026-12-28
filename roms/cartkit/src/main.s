@@ -1,6 +1,6 @@
 ; Boot, load palettes, draw the sky, hills and brick floor, show the ship and move it with the d-pad.
 ; The ship is 16x16 pixels, made of four 8x8 sprites, with a fifth sprite behind it for
-; the flame. The frame loop (ADR 0009): the NMI handler (fired by the PPU at the start of
+; the flame. The background drifts left the whole time. The frame loop (ADR 0009): the NMI handler (fired by the PPU at the start of
 ; every vertical blank) copies the sprite table to the PPU and reads the controller; the
 ; main loop waits for that, then moves the ship.
 ;
@@ -76,6 +76,7 @@ ship_x:   .res 1            ; left edge of the ship
 ship_y:   .res 1            ; OAM Y of the ship's top half (drawn one line lower)
 frames:   .res 1            ; counts frames, wrapping at 256; times the flame
 pointer:  .res 2            ; an address (low byte, high byte) for reading through
+scroll_x: .res 1            ; how far the background has drifted left, in pixels
 
 .segment "OAM"
 oam:      .res 256          ; shadow sprite table at $0200; sprites 0-3 are the ship (sprite
@@ -169,6 +170,11 @@ main_loop:
     lda #0
     sta nmi_flag
     inc frames
+    lda frames
+    and #1              ; every other frame, so the drift is half a pixel a frame
+    bne @no_drift
+    inc scroll_x        ; wraps from 255 to 0, which is exactly one screen further on
+@no_drift:
     jsr update_ship
     jsr draw_ship
     jmp main_loop
@@ -316,6 +322,15 @@ nmi:
     sta OAMADDR         ; start writing sprite memory at its first byte
     lda #>oam           ; high byte of the shadow table's address = page 2
     sta OAMDMA          ; copy the 256 bytes at $0200 to sprite memory (CPU is stalled)
+    ; Where in the background the PPU starts drawing this frame: PPUSCROLL takes X and
+    ; then Y. It is written here, in vertical blank, so it cannot change halfway down the
+    ; picture. Past the right edge of our screen the PPU reads the next nametable, $2400,
+    ; which the cartridge's mirroring (shared/header.s) makes the same memory as $2000,
+    ; so the screen wraps round.
+    lda scroll_x
+    sta PPUSCROLL
+    lda #0
+    sta PPUSCROLL
     jsr read_controller
     lda #1
     sta nmi_flag        ; tell the main loop a frame has passed
