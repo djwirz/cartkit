@@ -4,7 +4,7 @@ A NES development loop: build a ROM from ca65 assembly, run it in an emulator, a
 
 ## Status
 All planned slices (1-5) are done: the milestone, the dev loop, the README GIF and the case study. Further work is new scope: spec first, a new ADR for anything expensive to reverse. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
-Second ROM, `mow` (a self-driving golf course mower): `docs/mow-spec.md` (slices in section 7) and ADR 0011. The first ROM stays as it is.
+Second ROM, `mow` (a self-driving golf course mower): `docs/mow-spec.md` (slices in section 7) and ADR 0011. Dan approves mock-ups of a new look before it is built. The first ROM stays as it is.
 
 ## How we work
 - Pull requests only; never push to `main`. Merged PRs are the project's record.
