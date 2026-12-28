@@ -1,7 +1,8 @@
 ; mow: a person with a mower works round an island golf hole with nobody at the
-; controls. A round starts on the overview of the hole, wipes to a close view of the tee,
-; mows it, wipes back, then mows the fairway and green from the map. The stripes hold for
-; a while, the grass grows back a few tiles at a time, and it starts again, forever.
+; controls. A round starts on the overview of the hole. For the tee, the fairway and the
+; green in turn it wipes to a close view, mows it, and wipes back to the overview, which
+; shows what has been cut. The finished hole holds for a while, the grass grows back a few
+; tiles at a time, and it starts again, forever.
 ; docs/mow-spec.md.
 ;
 ; The frame loop is the one from ADR 0009: the NMI handler (fired by the PPU when
@@ -45,10 +46,12 @@ PPUMASK_SHOW = %00011110    ; show background and sprites, including the leftmos
 ; tile adds 10 or 20 whichever grass it is (ADR 0015).
 UNCUT_FIRST = 1
 UNCUT_END   = 11            ; one past the last tile that can be mowed
-TONE_LIGHT  = 10            ; left behind when driving up the screen
-TONE_DARK   = 20            ; left behind when driving down
+TONE_LIGHT  = 10            ; added to an uncut tile to cut it light
+TONE_DARK   = 20            ; or dark
 
 ROWS = 30                   ; rows of tiles on the screen
+LANE_TILES = 4              ; what the big mower cuts
+LANE_HALF  = 16             ; pixels from its centre to the left edge of that
 FLAG_TILE = 1               ; the flag's two sprites: tiles 1 and 2
 MARKER_TILE = 3             ; a tee marker
 
@@ -56,9 +59,13 @@ MARKER_TILE = 3             ; a tee marker
 ; byte of 1 means "256 and more", $FF means "negative") so that the mower can be wholly
 ; off any side of the screen.
 
-; The views (`view`). Each has its own map and route, in the tables at the end.
+; The views (`view`). Each close view has its own map and route, in the tables at the end,
+; and is one section of a round: section n is view n + 1.
 OVERVIEW = 0
 TEE      = 1
+FAIRWAY  = 2
+GREEN    = 3
+SECTIONS = 3
 
 ; The wipe: the new screen is written over the old one a strip of two tile columns at a
 ; time, behind the mower, which crosses at this height (ADR 0017).
@@ -69,10 +76,10 @@ WIPE_SPEED  = 2             ; pixels a frame
 STRIPS      = 16
 STRIP_BYTES = 68            ; 2 columns of 30 tiles, then 8 attribute bytes
 
-; Frames per tick. Everything moves on this one clock: a tick drives the mower one pixel,
-; counts down the hold, or half grows a tile back. 10 makes a full mow of the island take three to four minutes
-; at about 60 frames a second. It lives in RAM (`pace`) so that tests can speed it up.
-PACE = 10
+; Frames per tick. Everything but the wipe moves on this one clock: a tick drives the mower
+; one pixel, counts down a hold, or half grows a tile back. 8 keeps a round under ten
+; minutes at about 60 frames a second. It lives in RAM (`pace`) so that tests can speed it up.
+PACE = 8
 
 ; Legs of the route: a direction and a length in pixels.
 END   = 0
@@ -91,9 +98,9 @@ GROWING = 2                 ; the grass comes back
 PAUSED  = 3                 ; the overview, before the round starts
 WIPING  = 4                 ; changing view
 
-HOLD_TICKS  = 180           ; about half a minute
-TEE_TICKS   = 30            ; about five seconds
-PAUSE_TICKS = 30
+HOLD_TICKS    = 225         ; the finished hole: about half a minute
+SECTION_TICKS = 38          ; a finished close view: about five seconds
+PAUSE_TICKS   = 38          ; the overview between sections
 
 ; The regrowth order comes from a 10-bit linear feedback shift register (LFSR): shift
 ; right, and if a 1 fell out, flip the bits in this mask. Starting from 1 it passes
@@ -131,7 +138,8 @@ walk:        .res 1         ; counts pixels driven; bit 3 picks the walking step
 odometer:    .res 2         ; pixels driven this mow, for the green's tile writes
 event:       .res 2         ; address of the next one in `green_events`
 grow_beat:   .res 1         ; a tile grows back on every other tick
-view:        .res 1         ; OVERVIEW or TEE: what is on screen, and being mowed
+view:        .res 1         ; what is on screen: the overview, or a view being mowed
+section:     .res 1         ; 0-2: sections of this round already done
 next_view:   .res 1         ; during a wipe, what is replacing it
 shown:       .res 2         ; address of the screen data on show
 next_screen: .res 2         ; and of the one wiping over it
@@ -152,7 +160,7 @@ temp_hi:     .res 1
 .segment "RODATA"
 .include "mower.inc"
 EXTRA_SLOT = MOWER_SPRITES * 4  ; flag and markers follow the mower in the sprite table
-EXTRAS = 4
+EXTRAS = 6
 
 .segment "OAM"
 oam:   .res 256             ; shadow sprite table at $0200
@@ -238,9 +246,8 @@ reset:
     inx
     bne @hide
 
-    lda #OVERVIEW
-    sta view
-    jsr start_mow           ; puts the mower at its start, off screen
+    lda #1                  ; 256 and more: the mower starts below the screen
+    sta mower_y_hi
     jsr start_pause
     lda #PACE
     sta pace
@@ -272,31 +279,32 @@ main_loop:
     jsr place_sprites
     jmp main_loop
 
-; Puts every value a mow uses back to its starting point, for the view in `view`.
+; Puts every value a mow uses back to its starting point, for the close view in `view`.
+; The tables have no entry for the overview (0), hence the "- 1".
 start_mow:
     ldx view
-    lda view_x,x
+    lda view_x-1,x
     sta mower_x
-    lda view_y_lo,x
+    lda view_y_lo-1,x
     sta mower_y
-    lda view_y_hi,x
+    lda view_y_hi-1,x
     sta mower_y_hi
-    lda view_frames,x
+    lda #CLOSE_FRAMES
     sta frames_base
     txa
     asl a                   ; the address tables hold two bytes a view
     tax
-    lda view_map,x
+    lda view_map-2,x
     sta map
-    lda view_map+1,x
+    lda view_map-1,x
     sta map+1
-    lda view_route,x
+    lda view_route-2,x
     sta route_ptr
-    lda view_route+1,x
+    lda view_route-1,x
     sta route_ptr+1
-    lda view_events,x
+    lda view_events-2,x
     sta event
-    lda view_events+1,x
+    lda view_events-1,x
     sta event+1
     lda #UP - 1
     sta heading
@@ -312,12 +320,17 @@ start_mow:
     sta state
     rts
 
-; The start of a round: the overview, uncut, with nobody on it yet.
+; The start of a round: the overview, uncut, with nobody on it.
 start_pause:
+    lda #OVERVIEW
+    sta view
+    sta section
     lda #<course_map
     sta shown
     lda #>course_map
     sta shown+1
+    ; fall through
+pause_here:
     lda #PAUSED
     sta state
     lda #PAUSE_TICKS
@@ -412,19 +425,24 @@ drive:
 @finish:
     lda #HOLDING
     sta state
-    ldx view
-    lda view_hold,x
+    lda #SECTION_TICKS
     sta hold_left
     rts
 
 pause:
     dec hold_left
     bne @done
-    lda #<tee_map
+    ldx section             ; on to the next section's close view
+    inx
+    txa
+    pha
+    asl a
+    tax
+    lda view_map-2,x
     sta next_screen
-    lda #>tee_map
+    lda view_map-1,x
     sta next_screen+1
-    lda #TEE
+    pla
     jmp start_wipe
 @done:
     rts
@@ -496,7 +514,22 @@ wipe:
     sta shown+1
     lda next_view
     sta view
+    cmp #OVERVIEW
+    beq @overview
     jmp start_mow
+@overview:
+    lda #1                  ; nobody on the overview: put the mower below the screen
+    sta mower_y_hi
+    inc section
+    lda section
+    cmp #SECTIONS
+    beq @finished
+    jmp pause_here
+@finished:
+    lda #HOLDING
+    sta state
+    lda #HOLD_TICKS
+    sta hold_left
 @done:
     rts
 
@@ -631,15 +664,22 @@ hold:
     dec hold_left
     bne @done
     lda view
-    cmp #TEE
-    bne @grow
-    lda #<done_map          ; the tee is done: back to the overview, which shows it
+    cmp #OVERVIEW
+    beq @grow
+    lda section             ; a section is done: back to the overview, which shows it
+    asl a
+    tax
+    lda done_maps,x
     sta next_screen
-    lda #>done_map
+    lda done_maps+1,x
     sta next_screen+1
     lda #OVERVIEW
     jmp start_wipe
 @grow:
+    lda #<course_map        ; grow back by the overview's map, not the last view's
+    sta map
+    lda #>course_map
+    sta map+1
     lda #GROWING
     sta state
     lda #1
@@ -716,8 +756,7 @@ grow:
 @more:
     rts
 
-; Cuts the tiles of the lane (2 on the overview, 4 in a close view) at the tile row
-; holding mower_y. Only grass changes: the rough and everything else is left alone. A tile
+; Cuts the 4 tiles of the lane at the tile row holding mower_y. Only grass changes: the rough and everything else is left alone. A tile
 ; at (row, column) is number row * 32 + column, at video address $2000 + that number.
 cut_row:
     lda mower_y_hi
@@ -746,20 +785,20 @@ cut_row:
     ldx view
     lda mower_x
     sec
-    sbc view_half,x         ; left edge of the lane
+    sbc #LANE_HALF          ; left edge of the lane
     lsr a
     lsr a
     lsr a                   ; A = column
     ora tile_lo             ; the low five bits of tile_lo are zero
     sta tile_lo
 
-    lda view_width,x
+    lda #LANE_TILES
     sta count
-    ldy view_up,x
+    ldy #TONE_DARK          ; the first lane, driven up the screen, is a dark one
     lda heading
     cmp #UP - 1
     beq @tone
-    ldy view_down,x
+    ldy #TONE_LIGHT
 @tone:
     sty tone
 @across:
@@ -1045,19 +1084,16 @@ irq:
 step_x: .byte 0, 0, 1, 256-1, 1, 256-1
 step_y: .byte 256-1, 1, 0, 0, 256-1, 1
 
-; One entry for each view: overview, tee.
-view_map:    .word course_map, tee_map
-view_route:  .word route, tee_route
-view_events: .word green_events, tee_events
-view_x:      .byte START_X, TEE_START_X
-view_y_lo:   .byte <START_Y, <TEE_START_Y
-view_y_hi:   .byte >START_Y, >TEE_START_Y
-view_frames: .byte 0, CLOSE_FRAMES
-view_width:  .byte 2, 4             ; tiles the mower cuts
-view_half:   .byte 8, 16            ; pixels from its centre to the lane's left edge
-view_up:     .byte TONE_LIGHT, TONE_DARK    ; the tee's first lane is a dark one
-view_down:   .byte TONE_DARK, TONE_LIGHT
-view_hold:   .byte HOLD_TICKS, TEE_TICKS
+; One entry for each close view: tee, fairway, green.
+view_map:    .word tee_map, fairway_map, green_map
+view_route:  .word tee_route, fairway_route, green_route
+view_events: .word tee_events, fairway_events, green_events
+view_x:      .byte TEE_START_X, FAIRWAY_START_X, GREEN_START_X
+view_y_lo:   .byte <TEE_START_Y, <FAIRWAY_START_Y, <GREEN_START_Y
+view_y_hi:   .byte >TEE_START_Y, >FAIRWAY_START_Y, >GREEN_START_Y
+
+; The overview after each section.
+done_maps:   .word done_tee_map, done_fairway_map, done_map
 
 ; Sprites that stand still: Y (one less than where it shows), tile, attribute, X, view.
 extras:
@@ -1065,6 +1101,8 @@ extras:
     .byte FLAG_Y + 7, FLAG_TILE + 1, 0, FLAG_X, OVERVIEW
     .byte MARKER1_Y - 1, MARKER_TILE, 1, MARKER1_X, TEE
     .byte MARKER2_Y - 1, MARKER_TILE, 1, MARKER2_X, TEE
+    .byte GREEN_FLAG_Y - 1, FLAG_TILE, 0, GREEN_FLAG_X, GREEN
+    .byte GREEN_FLAG_Y + 7, FLAG_TILE + 1, 0, GREEN_FLAG_X, GREEN
 
 .include "palette.inc"
 

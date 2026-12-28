@@ -1,5 +1,6 @@
 """Tests for tools/mkcourse.py, the golf hole drawing to ROM data (ADR 0013, 0015, 0016)."""
 
+import itertools
 from pathlib import Path
 
 import pytest
@@ -20,32 +21,35 @@ def drawing(*marks: tuple[int, int, str]) -> list[str]:
     return ["".join(row) for row in cells]
 
 
-def island(bridge: str = "cc") -> list[str]:
-    """Fairway below, green above, water between with the given bridge across it."""
+def island(bridge: str = "cccc") -> list[str]:
+    """A green with water below it and the given bridge across the water."""
     cells = [["."] * 32 for _ in range(30)]
-    for row in range(4, 8):
-        cells[row][12:16] = "GGGG"
-    for row in range(14, 18):
+    for row in range(8, 14):
+        cells[row][13:19] = "GGGGGG"
+    for row in range(22, 26):
         cells[row] = ["w"] * 32
         cells[row][14 : 14 + len(bridge)] = bridge
-    for row in range(21, 25):
-        cells[row][12:16] = "gggg"
     return ["".join(row) for row in cells]
 
 
-def test_the_route_mows_the_fairway_then_crosses_the_bridge_to_the_green() -> None:
-    legs, events = mkcourse.route(island())
-    cutting = [code for code, _ in legs if code in (mkcourse.UP, mkcourse.DOWN)]
-    assert cutting == [mkcourse.UP, mkcourse.DOWN]  # the fairway; the green is by events
-    assert (mkcourse.RIGHT | mkcourse.TRAVEL, 16) in legs  # over to the bridge
-    diagonals = {mkcourse.UP_RIGHT | mkcourse.TRAVEL, mkcourse.DOWN_LEFT | mkcourse.TRAVEL}
-    assert diagonals <= {code for code, _ in legs}
-    assert events
+def saved(tmp_path: Path, lines: list[str]) -> Path:
+    path = tmp_path / "view.txt"
+    path.write_text("\n".join(lines) + "\n")
+    return path
 
 
-def test_the_way_to_the_green_must_be_a_bridge() -> None:
+def test_a_green_is_reached_by_its_bridge_and_mowed_diagonally(tmp_path: Path) -> None:
+    view = mkcourse.build_close(saved(tmp_path, island()))
+    codes = {code for code, _ in view.legs}
+    assert {mkcourse.UP_RIGHT | mkcourse.TRAVEL, mkcourse.DOWN_LEFT | mkcourse.TRAVEL} <= codes
+    assert not {mkcourse.UP, mkcourse.DOWN} & codes, "the green is cut by the write list"
+    assert view.start_x == 16 * 8
+    assert view.events
+
+
+def test_the_way_to_the_green_must_be_a_bridge(tmp_path: Path) -> None:
     with pytest.raises(mkcourse.CourseError, match="bridge"):
-        mkcourse.route(island(bridge="ww"))
+        mkcourse.build_close(saved(tmp_path, island(bridge="wwww")))
 
 
 def test_the_green_cannot_share_an_area_with_water() -> None:
@@ -53,12 +57,15 @@ def test_the_green_cannot_share_an_area_with_water() -> None:
         mkcourse.attribute_table(drawing((2, 2, "G"), (3, 3, "w")))
 
 
-def test_every_half_of_every_green_tile_ends_up_cut() -> None:
+def test_every_half_of_every_green_tile_ends_up_cut(tmp_path: Path) -> None:
     lines = island()
-    _, events = mkcourse.route(lines)
-    final = {at: tile for _, at, tile in events}
+    view = mkcourse.build_close(saved(tmp_path, lines))
+    final = {at: tile for _, at, tile in view.events}
     green = [(r, c) for r in range(30) for c in range(32) if lines[r][c] == "G"]
     assert sorted(final) == [r * 32 + c for r, c in green]
+    assert bytes(final.get(n, tile) for n, tile in enumerate(view.tiles)) == mkcourse.striped(
+        lines, view.tiles, mkcourse.CLOSE_BAND, close=True
+    )
     uncut_somewhere = {mkcourse.green_tile(s, a, b) for s in range(5) for a in range(3)
                        for b in range(3) if mkcourse.UNTOUCHED in (a, b)}  # fmt: skip
     assert not uncut_somewhere & set(final.values())
@@ -70,32 +77,35 @@ def test_green_tiles_are_all_different_and_fit_after_the_others() -> None:
     assert max(numbers) == mkcourse.MIXED + 29
 
 
-def test_the_overview_tee_is_left_for_its_close_view() -> None:
-    lines = drawing((20, 12, "T"), (20, 13, "T"), (20, 14, "T"), (20, 15, "T"))
-    assert mkcourse.lanes(lines, "g") == mkcourse.lanes(drawing(), "g")
-    done = mkcourse.done_tiles(lines)
-    differs = [n for n, (a, b) in enumerate(zip(done, mkcourse.tile_map(lines))) if a != b]
-    assert differs == [20 * 32 + c for c in (12, 13, 14, 15)]
-    assert done[20 * 32 + 13] != done[20 * 32 + 14], "stripes as wide as a lane"
+def test_the_overview_is_striped_one_section_at_a_time() -> None:
+    lines = drawing((20, 12, "T"), (20, 13, "T"), (20, 14, "T"), (20, 15, "T"), (2, 2, "G"))
+    start = mkcourse.tile_map(lines)
+    maps = [start, *mkcourse.done_maps(lines)]
+    added = [
+        {divmod(n, 32) for n, (a, b) in enumerate(zip(before, after)) if a != b}
+        for before, after in itertools.pairwise(maps)
+    ]
+    assert added[0] == {(20, c) for c in (12, 13, 14, 15)}
+    assert added[1] == {(r, c) for r in range(10, 14) for c in range(12, 16)}
+    assert added[2] == {(2, 2)}
+    assert maps[1][20 * 32 + 13] != maps[1][20 * 32 + 14], "stripes two tiles wide"
 
 
-def test_the_real_tee_builds() -> None:
-    tee = mkcourse.build_close(COURSE_TXT.with_name("tee.txt"))
-    assert len(tee.tiles) == 960
-    assert len(tee.markers) == 2
-    assert tee.start_y > 255, "the big mower starts wholly below the screen"
-    cutting = [code for code, _ in tee.legs if code in (mkcourse.UP, mkcourse.DOWN)]
-    assert cutting.count(mkcourse.UP) >= 3
+@pytest.mark.parametrize("name", mkcourse.VIEWS)
+def test_the_real_close_views_build(name: str) -> None:
+    view = mkcourse.build_close(COURSE_TXT.with_name(f"{name}.txt"))
+    assert len(view.tiles) == 960
+    assert view.start_y > 255, "the big mower starts wholly below the screen"
+    assert all(0 < length <= 255 for _, length in view.legs)
+    assert view.events == sorted(view.events, key=lambda event: event[0])
+    assert bool(view.events) == (name == "green")
 
 
 def test_the_real_hole_builds() -> None:
     course = mkcourse.build(COURSE_TXT)
     assert len(course.tiles) == 960
     assert len(course.attributes) == 64
-    assert course.legs[0][0] == mkcourse.UP | mkcourse.TRAVEL
-    assert all(0 < length <= 255 for _, length in course.legs)
-    assert course.events == sorted(course.events, key=lambda event: event[0])
-    assert course.events[-1][0] < sum(length for _, length in course.legs)
+    assert len(course.done) == 3
 
 
 def test_outer_corners_of_grass_are_rounded() -> None:
@@ -122,21 +132,34 @@ def test_a_lopsided_tree_is_refused() -> None:
         mkcourse.tile_map(drawing((2, 2, "t")))
 
 
-def test_the_route_goes_up_across_and_back_off_the_bottom() -> None:
-    legs, events = mkcourse.route(drawing())
-    assert events == []
-    assert legs == [
-        (mkcourse.UP | mkcourse.TRAVEL, 256 - 112),  # up to the foot of the grass
-        (mkcourse.UP, 112 - 79),  # to just past the top of the grass
-        (mkcourse.RIGHT | mkcourse.TRAVEL, 16),
-        (mkcourse.DOWN, 112 - 79),  # to just past the bottom of the grass
-        (mkcourse.DOWN | mkcourse.TRAVEL, 256 - 112),  # and drive off
+def lanes_drawing(*marks: tuple[int, int, str]) -> list[str]:
+    """A patch of grass two close-view lanes wide, plus the given marks."""
+    cells = [["."] * 32 for _ in range(30)]
+    for row in range(10, 14):
+        cells[row][12:20] = "gggggggg"
+    for row, column, char in marks:
+        cells[row][column] = char
+    return ["".join(row) for row in cells]
+
+
+def test_the_route_goes_up_across_and_back_off_the_bottom(tmp_path: Path) -> None:
+    view = mkcourse.build_close(saved(tmp_path, lanes_drawing()))
+    assert view.events == []
+    codes = [code for code, _ in view.legs]
+    travel = mkcourse.TRAVEL
+    assert codes == [
+        mkcourse.UP | travel,  # up to the foot of the grass
+        mkcourse.UP,
+        mkcourse.RIGHT | travel,
+        mkcourse.DOWN,
+        mkcourse.DOWN | travel,  # and drive off
     ]
+    assert (mkcourse.RIGHT | travel, 32) in view.legs
 
 
-def test_a_route_through_water_is_refused() -> None:
+def test_a_route_through_water_is_refused(tmp_path: Path) -> None:
     with pytest.raises(mkcourse.CourseError, match="drive over"):
-        mkcourse.route(drawing((20, 12, "w")))
+        mkcourse.build_close(saved(tmp_path, lanes_drawing((20, 14, "w"))))
 
 
 @pytest.mark.parametrize(

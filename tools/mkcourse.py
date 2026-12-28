@@ -1,24 +1,25 @@
-"""Turn a golf hole drawn as text into what the mow ROM needs (ADR 0013).
+"""Turn golf hole drawings into what the mow ROM needs (ADR 0013).
 
-The drawing is 30 lines of 32 characters, one per 8x8 tile:
+A drawing is 30 lines of 32 characters, one per 8x8 tile:
 
     .  rough        ,  rough with a tuft      g  fairway or tee, to be mowed
     G  green, mowed shorter                   F  green with the flag standing in it
     c  collar and bridge: short grass that is never mowed
     s  sand         w  water                  t  tree
-    T  the tee on the overview: not mowed from the map, it has a close view of its own
+    T  the tee as it appears on the overview: striped in narrow lanes like the fairway
     o  a tee marker: fairway grass with a white marker standing on it (close view)
 
-There are two drawings: the overview of the hole (course.txt) and the close view of the
-tee (tee.txt), mowed in lanes twice as wide by a mower drawn twice the size (ADR 0017).
+There are four drawings: the overview of the hole (course.txt), which nobody mows, and
+the close views of tee, fairway and green, mowed by the double-size mower (ADR 0017).
 
-The output is an assembly include: the 960 tile numbers, the 64 attribute bytes that
-pick a palette for each 16x16 area, the mower's route (the fairway and tee first, then
-over the bridge to the green, and back: ADR 0015) and, for the green's diagonal stripes,
-the list of tiles to write as the mower goes (ADR 0016). Trees are 16x16 and must sit on
-even columns and rows.
+The output is an assembly include. For the overview: its map (960 tile numbers and the
+64 attribute bytes that pick a palette for each 16x16 area) as it is at the start of a
+round and after each section is done. For each close view: its map, the mower's route
+and, for the green's diagonal stripes, the list of tiles to write as the mower goes
+(ADR 0016). Trees are 16x16 and must sit on even columns and rows.
 
-Usage: python tools/mkcourse.py course.txt --tee tee.txt -o build/mow/course.inc
+Usage: python tools/mkcourse.py course.txt --tee tee.txt --fairway fairway.txt
+       --green green.txt -o build/mow/course.inc
 """
 
 import argparse
@@ -30,7 +31,6 @@ import mkmower
 
 COLUMNS, ROWS = 32, 30
 KNOWN = ".,gGFcswtoT"
-FAIRWAY, GREEN = "g", "GF"
 SHORT = "gGc"  # kinds that count as grass when rounding the collar's corners
 
 # Tile numbers in roms/mow/assets/background.png. Each block of five is a full tile
@@ -45,10 +45,12 @@ MIXED = 51
 UNTOUCHED, LIGHT_TONE, DARK_TONE = 0, 1, 2
 PAIRS = [(a, b) for a in range(3) for b in range(3) if a != b]
 BAND = 16  # a diagonal stripe: the pixels whose x + y falls in one run of this length
-MARGIN = 8  # how far past a stripe's last tile the mower drives, in x - y
+CLOSE_BAND = 32  # twice as wide in the close view
+CLOSE_MARGIN = 8  # how far past a stripe's last tile the mower drives, in x - y
 # Background palette for each feature that needs its own colour 3
 # (roms/mow/assets/palettes.toml). Rough and fairway look the same in all four.
 PALETTE = {"G": 0, "s": 1, "w": 2, "t": 3}
+VIEWS = ("tee", "fairway", "green")
 HAZARDS = "swt"  # the mower must never drive over these
 
 END, UP, DOWN, RIGHT, LEFT, UP_RIGHT, DOWN_LEFT = 0, 1, 2, 3, 4, 5, 6
@@ -61,9 +63,9 @@ STEPS = {
     DOWN_LEFT: (-1, 1),
 }
 TRAVEL = 0x80  # added to a direction: drive without cutting
-LANE_TILES = 2  # the mower cuts two tiles on the overview
-CLOSE_TILES = 4  # and four in a close view
-CLOSE_GRASS = "go"
+LANE_TILES = 2  # a stripe on the overview is two tiles wide
+CLOSE_TILES = 4  # and four in a close view, the width the mower cuts
+CLOSE_GRASS = "go"  # what is mowed in upright lanes
 EDGE_Y = 255  # off the bottom of the screen: where the mower drives in and out
 HEIGHT = 240
 MIN_Y = 16  # any higher and the mower's picture would leave the top of the screen
@@ -75,15 +77,12 @@ class CourseError(ValueError):
 
 @dataclass
 class Course:
+    """The overview, at each stage of a round."""
+
     tiles: bytes
     attributes: bytes
-    legs: list[tuple[int, int]]
-    start_x: int
-    flag_x: int
-    flag_y: int
-    events: list[tuple[int, int, int]]  # (pixels driven, nametable offset, tile)
-    done_tiles: bytes  # the overview once the tee has been mowed
-    start_y: int
+    flag: tuple[int, int]
+    done: list[bytes]  # after the tee, after the fairway too, and after the green too
 
 
 @dataclass
@@ -93,7 +92,9 @@ class Close:
     legs: list[tuple[int, int]]
     start_x: int
     start_y: int
+    events: list[tuple[int, int, int]]  # (pixels driven, nametable offset, tile)
     markers: list[tuple[int, int]]
+    flag: tuple[int, int] | None
 
 
 def parse(text: str) -> list[str]:
@@ -120,8 +121,8 @@ def _corner(lines: list[str], row: int, column: int, close: bool = False) -> int
     of rough between the two."""
     kind = _kind(lines, row, column)
     inside = SHORT if kind == "c" else kind
-    if close and kind == "g":
-        inside = "gc"
+    if close and kind in ("g", "G"):
+        inside = kind + "c"
     north, south = (_kind(lines, row + d, column) not in inside for d in (-1, 1))
     west, east = (_kind(lines, row, column + d) not in inside for d in (-1, 1))
     for number, edges in enumerate(
@@ -140,7 +141,7 @@ def tile_map(lines: list[str], close: bool = False) -> bytes:
             if kind == "g":
                 out.append(UNCUT + _corner(lines, row, column, close))
             elif kind == "G":
-                out.append(UNCUT_GREEN + _corner(lines, row, column))
+                out.append(UNCUT_GREEN + _corner(lines, row, column, close))
             elif kind == "c":
                 out.append(COLLAR + _corner(lines, row, column))
             elif kind == "s":
@@ -179,7 +180,7 @@ def attribute_table(lines: list[str]) -> bytes:
     return bytes(out)
 
 
-def lanes(lines: list[str], kinds: str, width: int = LANE_TILES) -> list[tuple[int, int, int]]:
+def lanes(lines: list[str], kinds: str, width: int = CLOSE_TILES) -> list[tuple[int, int, int]]:
     """(left column, first grass row, last grass row) for each lane `width` columns wide."""
     grass = [(r, c) for r in range(ROWS) for c in range(COLUMNS) if lines[r][c] in kinds]
     if not grass:
@@ -203,9 +204,10 @@ def bridge_x(lines: list[str]) -> int:
     """The middle of the bridge: the collar in the lowest row that has water in it."""
     wet = [line for line in lines if "w" in line]
     columns = [c for c, char in enumerate(wet[-1]) if char == "c"] if wet else []
-    if len(columns) != 2 or columns[1] != columns[0] + 1:
-        raise CourseError("the way to the green must be one bridge of collar, 2 tiles wide")
-    return columns[1] * 8
+    width = len(columns)
+    if width < 4 or width % 2 or columns != list(range(columns[0], columns[0] + width)):
+        raise CourseError("the way to the green must be one bridge of collar, 4 or more wide")
+    return (columns[0] + width // 2) * 8
 
 
 def green_tile(shape: int, upper: int, lower: int) -> int:
@@ -215,7 +217,7 @@ def green_tile(shape: int, upper: int, lower: int) -> int:
     return MIXED + shape * len(PAIRS) + PAIRS.index((upper, lower))
 
 
-def stripes(lines: list[str]) -> dict[int, list[tuple[int, int, int, int]]]:
+def stripes(lines: list[str], width: int = BAND) -> dict[int, list[tuple[int, int, int, int]]]:
     """For each diagonal stripe, the half tiles of green in it: (x - y, row, column,
     half), where half 0 is upper left and 1 lower right."""
     out: dict[int, list[tuple[int, int, int, int]]] = {}
@@ -225,9 +227,22 @@ def stripes(lines: list[str]) -> dict[int, list[tuple[int, int, int, int]]]:
                 continue
             corner = (row + column) * 8  # x + y at the tile's top left
             for half in (0, 1):
-                band = (corner + half * 8) // BAND
+                band = (corner + half * 8) // width
                 out.setdefault(band, []).append(((column - row) * 8, row, column, half))
     return out
+
+
+def striped(lines: list[str], tiles: bytes, width: int = BAND, close: bool = False) -> bytes:
+    """The tile map with the whole green mowed: what the write list leaves behind."""
+    tones: dict[tuple[int, int], list[int]] = {}
+    for number, (_, halves) in enumerate(sorted(stripes(lines, width).items())):
+        for _, row, column, half in halves:
+            state = tones.setdefault((row, column), [UNTOUCHED, UNTOUCHED])
+            state[half] = LIGHT_TONE if number % 2 == 0 else DARK_TONE
+    out = bytearray(tiles)
+    for (row, column), state in tones.items():
+        out[row * COLUMNS + column] = green_tile(_corner(lines, row, column, close), *state)
+    return bytes(out)
 
 
 def _hazard(lines: list[str], x: int, y: int, box: tuple[int, int, int, int]) -> str | None:
@@ -243,9 +258,9 @@ class _Route:
     """Collects legs while keeping track of where the mower is. Every pixel of every
     leg is checked: the mower's picture, which differs by heading, must miss hazards."""
 
-    def __init__(self, lines: list[str], x: int, scale: int = 1) -> None:
+    def __init__(self, lines: list[str], x: int) -> None:
         self.lines = lines
-        self.boxes = mkmower.boxes(scale=scale)
+        self.boxes = mkmower.boxes(scale=2)
         top = min(box[1] for box in self.boxes)
         # Far enough down that none of the mower shows, far enough up that all of it does.
         self.edge_y = max(EDGE_Y, HEIGHT - top)
@@ -295,13 +310,13 @@ class _Route:
         for leg in (sideways, upright) if first_way else (upright, sideways):
             self.leg(*leg)
 
-    def mow(self, plan: list[tuple[int, int, int]], width: int = LANE_TILES) -> None:
+    def mow(self, plan: list[tuple[int, int, int]]) -> None:
         """Up and down the lanes in turn, each as far as it and the next one need. Drives
         up to the foot of the first one without cutting."""
         if plan:
             self.vertical(plan[0][2] * 8 + 8)
         for number, (left, top, bottom) in enumerate(plan):
-            self.across(left * 8 + width * 4)
+            self.across(left * 8 + CLOSE_TILES * 4)
             following = plan[number + 1] if number + 1 < len(plan) else plan[number]
             if number % 2 == 0:
                 self.vertical(min(top, following[1]) * 8 - 1, mow=True)
@@ -313,14 +328,15 @@ class _Route:
         (pixels driven, nametable offset, tile)."""
         events = []
         tones: dict[tuple[int, int], list[int]] = {}
-        for number, (band, halves) in enumerate(sorted(stripes(self.lines).items())):
+        for number, (band, halves) in enumerate(sorted(stripes(self.lines, CLOSE_BAND).items())):
             upward = number % 2 == 0
             tone = LIGHT_TONE if upward else DARK_TONE
-            line = band * BAND + BAND // 2  # x + y along the middle of the stripe
+            line = band * CLOSE_BAND + CLOSE_BAND // 2  # x + y along the middle of the stripe
             # Positions along the stripe are x - y, in the order the mower meets them.
             along = sorted({t for t, *_ in halves}, reverse=not upward)
             sign = 1 if upward else -1
-            first, last = along[0] - sign * MARGIN, along[-1] + sign * MARGIN
+            first = along[0] - sign * CLOSE_MARGIN
+            last = along[-1] + sign * CLOSE_MARGIN
             self.go_to((line + first) // 2, (line - first) // 2)
             before = self.driven
             self.leg(UP_RIGHT if upward else DOWN_LEFT, abs(last - first) // 2)
@@ -331,88 +347,81 @@ class _Route:
                     for u, r, c, half in halves:
                         if (u, r, c) == (t, row, column):
                             state[half] = tone
-                    shape = _corner(self.lines, row, column)
+                    shape = _corner(self.lines, row, column, close=True)
                     when = before + abs(t - first) // 2
                     events.append((when, row * COLUMNS + column, green_tile(shape, *state)))
         return events
 
 
-def route(lines: list[str]) -> tuple[list[tuple[int, int]], list[tuple[int, int, int]]]:
-    """Drive in from below, mow the fairway and tee, then the green, and drive off.
-    Returns the legs and the green's tile writes."""
-    near = lanes(lines, FAIRWAY)
-    green = [(r, c) for r in range(ROWS) for c in range(COLUMNS) if _kind(lines, r, c) == "G"]
-    if not near and not green:
-        raise CourseError("there is no grass to mow")
-    start = near[0][0] * 8 + 8 if near else (green[0][1] + 1) * 8
-    plan = _Route(lines, start)
-    plan.mow(near)
-    events: list[tuple[int, int, int]] = []
-    if near and green:
-        bridge = bridge_x(lines)
-        landing = max(row for row, _ in green) * 8 + 8
-        plan.across(bridge)
-        plan.vertical(landing)
-        events = plan.mow_diagonally()
-        plan.go_to(bridge, landing)
-    elif green:
-        events = plan.mow_diagonally()
-        plan.across(start)
-    plan.vertical(plan.edge_y)
-    return plan.legs, events
-
-
-def done_tiles(lines: list[str]) -> bytes:
-    """The overview with the tee already striped, in the same columns as the fairway."""
+def done_maps(lines: list[str]) -> list[bytes]:
+    """The overview after each section: tee, then fairway, then green. Upright stripes
+    share their columns, so the tee's line up with the fairway's."""
     out = bytearray(tile_map(lines))
-    for row in range(ROWS):
-        for column in range(COLUMNS):
-            if lines[row][column] == "T":
-                tone = LIGHT if (column // LANE_TILES) % 2 == 0 else DARK
-                out[row * COLUMNS + column] += tone - UNCUT
-    return bytes(out)
+    maps = []
+    for kind in ("T", "g"):
+        for row in range(ROWS):
+            for column in range(COLUMNS):
+                if lines[row][column] == kind:
+                    tone = LIGHT if (column // LANE_TILES) % 2 == 0 else DARK
+                    out[row * COLUMNS + column] += tone - UNCUT
+        maps.append(bytes(out))
+    maps.append(striped(lines, maps[-1]))
+    return maps
+
+
+def _flag(lines: list[str]) -> tuple[int, int] | None:
+    flags = [(c * 8, r * 8) for r in range(ROWS) for c in range(COLUMNS) if lines[r][c] == "F"]
+    if len(flags) > 1:
+        raise CourseError("there can only be one flag (F)")
+    return flags[0] if flags else None
+
+
+def build(path: Path) -> Course:
+    lines = parse(path.read_text())
+    flag = _flag(lines)
+    if not flag:
+        raise CourseError("there must be exactly one flag (F)")
+    return Course(
+        tiles=tile_map(lines),
+        attributes=attribute_table(lines),
+        flag=flag,
+        done=done_maps(lines),
+    )
 
 
 def build_close(path: Path) -> Close:
+    """A close view. A drawing with a green is striped diagonally, reached from below by
+    its bridge; any other is mowed up and down in lanes."""
     lines = parse(path.read_text())
-    plan_lanes = lanes(lines, CLOSE_GRASS, CLOSE_TILES)
-    if not plan_lanes:
-        raise CourseError("there is no grass to mow")
-    start = plan_lanes[0][0] * 8 + CLOSE_TILES * 4
-    plan = _Route(lines, start, scale=2)
-    start_y = plan.y
-    plan.mow(plan_lanes, CLOSE_TILES)
+    green = [(r, c) for r in range(ROWS) for c in range(COLUMNS) if _kind(lines, r, c) == "G"]
+    events: list[tuple[int, int, int]] = []
+    if green:
+        start = bridge_x(lines)
+        plan = _Route(lines, start)
+        start_y = plan.y
+        landing = max(row for row, _ in green) * 8 + 8
+        plan.vertical(landing)
+        events = plan.mow_diagonally()
+        plan.go_to(start, landing)
+    else:
+        plan_lanes = lanes(lines, CLOSE_GRASS)
+        if not plan_lanes:
+            raise CourseError("there is no grass to mow")
+        start = plan_lanes[0][0] * 8 + CLOSE_TILES * 4
+        plan = _Route(lines, start)
+        start_y = plan.y
+        plan.mow(plan_lanes)
     plan.vertical(plan.edge_y)
     markers = [(c * 8, r * 8) for r in range(ROWS) for c in range(COLUMNS) if lines[r][c] == "o"]
-    if len(markers) != 2:
-        raise CourseError("there must be exactly two tee markers (o)")
     return Close(
         tiles=tile_map(lines, close=True),
         attributes=attribute_table(lines),
         legs=plan.legs,
         start_x=start,
         start_y=start_y,
-        markers=markers,
-    )
-
-
-def build(path: Path) -> Course:
-    lines = parse(path.read_text())
-    flags = [(r, c) for r in range(ROWS) for c in range(COLUMNS) if lines[r][c] == "F"]
-    if len(flags) != 1:
-        raise CourseError("there must be exactly one flag (F)")
-    flag_row, flag_column = flags[0]
-    legs, events = route(lines)
-    return Course(
-        tiles=tile_map(lines),
-        attributes=attribute_table(lines),
-        legs=legs,
         events=events,
-        start_x=(lanes(lines, FAIRWAY) or lanes(lines, GREEN))[0][0] * 8 + 8,
-        flag_x=flag_column * 8,
-        flag_y=flag_row * 8,
-        done_tiles=done_tiles(lines),
-        start_y=_Route(lines, 0).edge_y,
+        markers=markers,
+        flag=_flag(lines),
     )
 
 
@@ -427,53 +436,65 @@ def _legs(legs: list[tuple[int, int]]) -> str:
     return "\n".join(f"    .byte {heading}, {length}" for heading, length in legs)
 
 
-def render(course: Course, tee: Close) -> str:
-    events = "".join(
-        f"    .word {when}\n    .byte ${0x20 | at >> 8:02X}, ${at & 0xFF:02X}, {tile}\n"
-        for when, at, tile in course.events
-    )
-    return (
-        "; Generated by tools/mkcourse.py. Do not edit.\n"
-        f"START_X = {course.start_x}\n"
-        f"FLAG_X = {course.flag_x}\n"
-        f"FLAG_Y = {course.flag_y}\n"
-        f"START_Y = {course.start_y}\n"
-        f"TEE_START_X = {tee.start_x}\n"
-        f"TEE_START_Y = {tee.start_y}\n"
-        + "".join(
-            f"MARKER{n}_X = {x}\nMARKER{n}_Y = {y}\n" for n, (x, y) in enumerate(tee.markers, 1)
+def _map(label: str, tiles: bytes, attributes: bytes) -> str:
+    return f"{label}:\n{_bytes(tiles)}\n{_bytes(attributes)}\n\n"
+
+
+def render(course: Course, views: dict[str, Close]) -> str:
+    """`views` maps the name used in the ROM to each close view."""
+    tee, green = views["tee"], views["green"]
+    if len(tee.markers) != 2 or not green.flag:
+        raise CourseError("the tee needs two markers (o) and the green a flag (F)")
+    out = [
+        "; Generated by tools/mkcourse.py. Do not edit.",
+        f"FLAG_X = {course.flag[0]}",
+        f"FLAG_Y = {course.flag[1]}",
+        f"GREEN_FLAG_X = {green.flag[0]}",
+        f"GREEN_FLAG_Y = {green.flag[1]}",
+    ]
+    for n, (x, y) in enumerate(tee.markers, 1):
+        out += [f"MARKER{n}_X = {x}", f"MARKER{n}_Y = {y}"]
+    for name, view in views.items():
+        out += [f"{name.upper()}_START_X = {view.start_x}"]
+        out += [f"{name.upper()}_START_Y = {view.start_y}"]
+    text = "\n".join(out) + "\n\n; A map is 960 tile numbers then 64 attribute bytes.\n"
+    text += "; The overview at the start of a round, and after each section.\n"
+    text += _map("course_map", course.tiles, course.attributes)
+    for label, tiles in zip(("done_tee_map", "done_fairway_map", "done_map"), course.done):
+        text += _map(label, tiles, course.attributes)
+    for name, view in views.items():
+        events = "".join(
+            f"    .word {when}\n    .byte ${0x20 | at >> 8:02X}, ${at & 0xFF:02X}, {tile}\n"
+            for when, at, tile in view.events
         )
-        + "\n"
-        "; 960 tile numbers then 64 attribute bytes: one nametable, copied whole.\n"
-        f"course_map:\n{_bytes(course.tiles)}\n{_bytes(course.attributes)}\n\n"
-        "; Legs of the route: direction, length in pixels.\n"
-        f"route:\n{_legs(course.legs)}\n    .byte {END}\n\n"
-        "; The green's tile writes: pixels driven, video address (high byte first), tile.\n"
-        f"green_events:\n{events}    .word $FFFF\n\n"
-        "; The overview again, with the tee striped: shown on the way back from the tee.\n"
-        f"done_map:\n{_bytes(course.done_tiles)}\n{_bytes(course.attributes)}\n\n"
-        "; The close view of the tee.\n"
-        f"tee_map:\n{_bytes(tee.tiles)}\n{_bytes(tee.attributes)}\n\n"
-        f"tee_route:\n{_legs(tee.legs)}\n    .byte {END}\n\n"
-        "tee_events:\n    .word $FFFF\n"
-    )
+        text += f"; The close view of the {name}.\n"
+        text += _map(f"{name}_map", view.tiles, view.attributes)
+        text += "; Legs of the route: direction, length in pixels.\n"
+        text += f"{name}_route:\n{_legs(view.legs)}\n    .byte {END}\n\n"
+        text += "; Tile writes: pixels driven, video address (high byte first), tile.\n"
+        text += f"{name}_events:\n{events}    .word $FFFF\n\n"
+    return text
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("drawing", type=Path)
-    parser.add_argument("--tee", type=Path, required=True)
+    for name in VIEWS:
+        parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args(argv)
     drawing = args.drawing
     try:
         course = build(drawing)
-        drawing = args.tee
-        tee = build_close(drawing)
+        views = {}
+        for name in VIEWS:
+            drawing = getattr(args, name)
+            views[name] = build_close(drawing)
+        text = render(course, views)
     except (CourseError, OSError) as error:
         print(f"mkcourse: {drawing}: {error}", file=sys.stderr)
         return 1
-    args.output.write_text(render(course, tee))
+    args.output.write_text(text)
     return 0
 
 
