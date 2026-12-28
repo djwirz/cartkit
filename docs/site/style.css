@@ -14,7 +14,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 20px;padding-top:18px;font-size:.95rem}
 nav a[aria-current]{color:var(--ink);font-weight:700;text-decoration:none}
 a{color:var(--ink)}
 .card a{color:var(--link)}
-a:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 h1,h2,h3{font-family:var(--display);line-height:1.15;text-wrap:balance;margin:0;font-variant-ligatures:none}
 h1{font-size:clamp(2rem,8vw,3.1rem);margin:28px 0 12px}
 h2{font-size:1.65rem;margin:44px 0 12px}
@@ -47,6 +47,9 @@ footer{margin-top:48px;font-size:.9rem;padding-bottom:20px}
 body{padding-bottom:80px}
 html{scroll-padding-bottom:80px}
 @media (max-width:460px){dl.facts{grid-template-columns:1fr;gap:0}dl.facts dd{margin-bottom:8px}}
+
+/* The Night / Day button, shown by the looks that have a night (tools/mksite.py). */
+.light{display:none;margin-left:auto;cursor:pointer;background:none;color:var(--ink);border:2px solid var(--ink);padding:0 10px;font:inherit;font-size:.85rem}
 
 /* The ROM menu, at the end of the page links. */
 .menu{margin-left:auto;position:relative}

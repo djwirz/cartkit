@@ -47,6 +47,10 @@ FOOTER = (
     "Nintendo art or games. Built with Claude Code.</p></footer>"
 )
 CSS_URL = re.compile(r"url\(([^)]+)\)")
+WORDS_PICTURE = re.compile(r'src="([\w.-]+\.(?:png|gif))"')
+# Hidden until light.js runs: without JavaScript the page is by day.
+LIGHT_BUTTON = '<button class="light" type="button" hidden></button>'
+LIGHT_SCRIPT = '<script src="light.js"></script>\n'
 
 
 class SiteError(ValueError):
@@ -75,6 +79,8 @@ def load(root: Path = ROOT) -> list[Rom]:
         name = manifest.parent.name
         missing = [key for key in KEYS if key not in site]
         missing += [f"theme.{key}" for key in COLOURS if key not in site.get("theme", {})]
+        if "night" in site:
+            missing += [f"night.{key}" for key in COLOURS if key not in site["night"]]
         if missing:
             raise SiteError(f"{name}: [site] is missing {', '.join(missing)}")
         if not re.fullmatch(r"[a-z0-9-]+\.html", site["page"]):
@@ -163,9 +169,9 @@ def rom_page(rom: Rom, roms: list[Rom], words: str, size: tuple[int, int]) -> st
 {head}
 <link rel="stylesheet" href="{e(FONTS)}">
 <link rel="stylesheet" href="style.css">
-</head>
+{LIGHT_SCRIPT if "night" in site else ""}</head>
 <body>
-{_nav(page, links, _menu(roms, rom))}
+{_nav(page, links, (LIGHT_BUTTON if "night" in site else "") + _menu(roms, rom))}
 <main>
 {words.replace("{{recording}}", image)}<h2>Read more</h2>
 <div class="cards">
@@ -189,7 +195,11 @@ def research_page(file: str, source: str, roms: list[Rom]) -> str:
     filled = source.replace(
         'data-theme="{{theme}}"', f'data-theme="{default.theme}" data-themes="{themes}"'
     )
-    return filled.replace("{{nav}}", _nav(file, links, _menu(roms, None)))
+    menu = _menu(roms, None)
+    if any("night" in rom.site for rom in roms):  # the style sheet shows it for those looks
+        menu = LIGHT_BUTTON + menu
+        filled = filled.replace("</head>", LIGHT_SCRIPT + "</head>")
+    return filled.replace("{{nav}}", _nav(file, links, menu))
 
 
 def style_sheet(shared: str, roms: list[Rom], root: Path = ROOT) -> str:
@@ -205,6 +215,14 @@ def style_sheet(shared: str, roms: list[Rom], root: Path = ROOT) -> str:
             # Words and links meant for one look only.
             f"html:not([data-theme={rom.theme}]) .only-{rom.theme}{{display:none}}\n"
         )
+        if "night" in rom.site:
+            colours = "; ".join(f"--{key}:{rom.site['night'][key]}" for key in COLOURS)
+            look = f"[data-theme={rom.theme}]"
+            parts.append(
+                f"{look}[data-light=night]{{{colours}; --shadow:rgba(0,0,0,.5); color-scheme:dark}}\n"
+                f"{look} .light:not([hidden]){{display:inline-block}}\n"
+                f"{look} .light:not([hidden]) + .menu{{margin-left:0}}\n"
+            )
         if "css" in rom.site:
             parts.append((root / rom.site["css"]).read_text())
     return "\n".join(parts)
@@ -235,7 +253,10 @@ def build(out: Path, root: Path = ROOT) -> None:
                 picture(css.parent / url.strip("\"'"))
         with Image.open(gif) as image:
             size = image.size
-        words = (root / rom.site["words"]).read_text()
+        words_file = root / rom.site["words"]
+        words = words_file.read_text()
+        for name in WORDS_PICTURE.findall(words):  # pictures beside the words
+            picture(words_file.parent / name)
         if "{{recording}}" not in words:
             raise SiteError(f"{rom.name}: the words have no {{{{recording}}}} for the GIF")
         (out / rom.site["page"]).write_text(rom_page(rom, roms, words, size))
@@ -244,7 +265,8 @@ def build(out: Path, root: Path = ROOT) -> None:
     for file, *_ in RESEARCH:
         (out / file).write_text(research_page(file, (shared / file).read_text(), roms))
     (out / "style.css").write_text(style_sheet((shared / "style.css").read_text(), roms, root))
-    shutil.copyfile(shared / "theme.js", out / "theme.js")
+    for script in ("theme.js", "light.js"):
+        shutil.copyfile(shared / script, out / script)
     for name, path in pictures.items():
         shutil.copyfile(path, out / name)
 

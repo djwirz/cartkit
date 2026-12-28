@@ -73,8 +73,9 @@ def test_research_pages_list_the_looks_for_the_script(site: Path, page: str) -> 
     assert f'data-themes="{themes}"' in (site / page).read_text()
 
 
-def test_the_script_names_no_rom(site: Path) -> None:
-    script = (site / "theme.js").read_text()
+@pytest.mark.parametrize("file", ["theme.js", "light.js"])
+def test_the_scripts_name_no_rom(site: Path, file: str) -> None:
+    script = (site / file).read_text()
     for rom in ROMS:
         assert not re.search(rf"\b({rom.name}|{rom.theme})\b", script), rom.name
 
@@ -105,6 +106,15 @@ def test_a_roms_css_only_touches_its_own_look(rom: mksite.Rom) -> None:
             assert selector.strip().startswith(f"[data-theme={rom.theme}]"), selector
 
 
+@pytest.mark.parametrize("rom", [r for r in ROMS if "css" in r.site], ids=lambda rom: rom.name)
+def test_every_rule_in_a_roms_css_names_its_property(rom: mksite.Rom) -> None:
+    # A browser silently drops a declaration it cannot read, and the look loses a piece.
+    css = re.sub(r"/\*.*?\*/", "", (mksite.ROOT / rom.site["css"]).read_text(), flags=re.DOTALL)
+    for block in re.findall(r"\{([^{}]*)\}", css):
+        for declaration in filter(str.strip, block.split(";")):
+            assert re.match(r"\s*-{0,2}[a-zA-Z][\w-]*\s*:", declaration), declaration
+
+
 def luminance(colour: str) -> float:
     channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
     linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
@@ -113,11 +123,29 @@ def luminance(colour: str) -> float:
 
 @pytest.mark.parametrize("rom", ROMS, ids=lambda rom: rom.name)
 def test_text_colours_are_readable(rom: mksite.Rom) -> None:
-    theme = rom.site["theme"]
     pairs = [("ink", "paper"), ("ink", "card"), ("soft", "card"), ("link", "card")]
-    for text, background in pairs:
-        light, dark = sorted((luminance(theme[text]), luminance(theme[background])), reverse=True)
-        assert (light + 0.05) / (dark + 0.05) >= 4.5, f"{text} on {background}"
+    for theme in (rom.site[key] for key in ("theme", "night") if key in rom.site):
+        for text, background in pairs:
+            low, high = sorted((luminance(theme[text]), luminance(theme[background])))
+            assert (high + 0.05) / (low + 0.05) >= 4.5, f"{text} on {background}"
+
+
+@pytest.mark.parametrize("rom", ROMS, ids=lambda rom: rom.name)
+def test_only_a_look_with_a_night_gets_the_button(site: Path, rom: mksite.Rom) -> None:
+    page = (site / rom.site["page"]).read_text()
+    style = (site / "style.css").read_text()
+    has_night = "night" in rom.site
+    assert (mksite.LIGHT_BUTTON in page) == has_night
+    assert ("light.js" in local_files(site / rom.site["page"])) == has_night
+    assert (f"[data-theme={rom.theme}][data-light=night]{{" in style) == has_night
+    assert (f"[data-theme={rom.theme}] .light:not([hidden])" in style) == has_night
+
+
+def test_the_pictures_beside_the_words_are_published(site: Path) -> None:
+    for rom in ROMS:
+        words = (mksite.ROOT / rom.site["words"]).read_text()
+        for name in mksite.WORDS_PICTURE.findall(words):
+            assert (site / name).is_file(), name
 
 
 def test_output_folder_must_be_empty(tmp_path: Path) -> None:
