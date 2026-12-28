@@ -5,7 +5,7 @@ A NES development loop: build a ROM from ca65 assembly, run it in an emulator, a
 ## Status
 All planned slices (1-5) are done: the milestone, the dev loop, the README GIF and the case study. Further work is new scope: spec first, a new ADR for anything expensive to reverse. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
 Second ROM, `mow` (a self-driving golf course mower): `docs/mow-spec.md` (slices in section 7) and ADR 0011. Dan approves mock-ups of a new look before it is built. The first ROM stays as it is.
-Adding ROMs and the site selector: `docs/roms-spec.md` (slices in section 7) and ADR 0018. Agreed, not built. It moves the first ROM's files to `roms/cartkit/`; what that ROM does stays the same.
+Adding ROMs and the site selector: `docs/roms-spec.md` (slices in section 7) and ADR 0018. Agreed. Slice 1 is built (the first ROM is in `roms/cartkit/`, the shared header in `shared/`); manifests, the generated site and the menu are not.
 
 ## How we work
 - Pull requests only; never push to `main`. Merged PRs are the project's record.
@@ -18,7 +18,7 @@ Adding ROMs and the site selector: `docs/roms-spec.md` (slices in section 7) and
 
 ## Constraints
 - Never employer code, data or names beyond what's public. No commercial ROMs, Nintendo assets or copyrighted art; art is original or public domain.
-- Art is indexed PNGs in `assets/` (pixel value = palette index) and palettes are `assets/palettes.toml`; see ADR 0008. Generated files go in `build/`.
+- Art is indexed PNGs in `roms/<name>/assets/` (pixel value = palette index) and palettes are `palettes.toml` beside them; see ADR 0008. Generated files go in `build/`.
 - Python for tooling (uv, ruff, pytest); ca65 assembly for the ROM (ADR 0002). No C layer, no NES framework.
 - Free tools only; no cloud account.
 - No ROM binaries in the repo; the built ROM is a CI artifact.

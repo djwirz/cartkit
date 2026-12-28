@@ -9,6 +9,7 @@ import mkpalette
 import png2chr
 
 ROOT = Path(__file__).resolve().parent.parent
+ASSETS = ROOT / "roms" / "cartkit" / "assets"
 
 HEADER_SIZE = 16
 PRG_SIZE = 32 * 1024
@@ -48,17 +49,17 @@ def test_vectors_point_into_prg(rom: bytes) -> None:
 
 def test_chr_area_holds_background_then_sprite_tiles(rom: bytes) -> None:
     chr_start = HEADER_SIZE + PRG_SIZE
-    background = png2chr.convert(ROOT / "assets" / "background.png", size=4096)
-    sprites = png2chr.convert(ROOT / "assets" / "sprites.png", size=4096)
+    background = png2chr.convert(ASSETS / "background.png", size=4096)
+    sprites = png2chr.convert(ASSETS / "sprites.png", size=4096)
     assert rom[chr_start : chr_start + 4096] == background
     assert rom[chr_start + 4096 : chr_start + 8192] == sprites
     assert any(background) and any(sprites), "the sheets should not be empty"
 
 
 def test_palette_block_is_in_prg_and_backdrop_is_first_colour(rom: bytes) -> None:
-    palette = mkpalette.build(ROOT / "assets" / "palettes.toml")
+    palette = mkpalette.build(ASSETS / "palettes.toml")
     prg = rom[HEADER_SIZE : HEADER_SIZE + PRG_SIZE]
     assert prg.count(palette) == 1
-    with (ROOT / "assets" / "palettes.toml").open("rb") as handle:
+    with (ASSETS / "palettes.toml").open("rb") as handle:
         backdrop = tomllib.load(handle)["background"][0][0]
     assert palette[0] == backdrop

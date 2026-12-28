@@ -5,7 +5,7 @@ How to go from an edit to a running ROM, and what was learned building it. Every
 ## The loop
 
 ```
-edit src/*.s, assets/*.png, assets/palettes.toml
+edit a .s file, a PNG or a palettes.toml under roms/ (or shared/header.s)
         |
    make watch  (watchfiles sees the save)
         |
@@ -18,7 +18,7 @@ edit src/*.s, assets/*.png, assets/palettes.toml
 |---|---|
 | `make` | Builds both ROMs and their symbol files: `build/cartkit.nes`, `build/mow.nes` ([ADR 0011](adr/0011-two-roms-one-repo.md)). |
 | `make run` | Builds, then opens the ROM in a fresh Mesen, replacing the one `make run` started before. |
-| `make watch` | Runs `make run` whenever something under `src`, `cfg`, `assets`, `tools` or `roms` changes. `ROM=mow` picks the second ROM, here and for `make run`. A build error is printed and the running Mesen is left alone until the next good save. |
+| `make watch` | Runs `make run` whenever something under `shared`, `cfg`, `tools` or `roms` changes. `ROM=mow` picks the second ROM, here and for `make run`. A build error is printed and the running Mesen is left alone until the next good save. |
 | `make test` | Builds, then ruff and pytest (tool tests, ROM file checks, headless runs of the ROM, symbol checks). This is what CI runs. |
 | `make clean` | Removes `build/`. |
 
@@ -56,7 +56,7 @@ This is a plain file Homebrew does not know about; `brew cleanup` or a reinstall
 
 `ca65 -g` puts debug information in each object file and `ld65 --dbgfile build/cartkit.dbg` writes it out. Mesen imports a `.dbg` file that sits next to the ROM with the same name (`build/cartkit.dbg` beside `build/cartkit.nes`); the option is on by default. Checked by running, without opening a window: a Lua script in Mesen's headless mode found the labels `oam` (at `$0200`), `nmi`, `reset` and `update_sprite`; with the same ROM and no `.dbg` it found none.
 
-**(Unverified: not looked at by eye.)** The debugger's disassembly should show those names and offer `src/main.s` as source, found by walking up from `build/` to the repo root. Menu names (the debugger and the tile or CHR viewer live under Mesen's Debug menu, as far as I know) were not checked.
+**(Unverified: not looked at by eye.)** The debugger's disassembly should show those names and offer `roms/cartkit/src/main.s` as source, found by walking up from `build/` to the repo root. Menu names (the debugger and the tile or CHR viewer live under Mesen's Debug menu, as far as I know) were not checked.
 
 `tests/test_symbols.py` checks the `.dbg` file in CI: the main labels exist, the code labels are inside program ROM, and `oam` is at `$0200`, the address `tests/test_sprite.py` reads.
 

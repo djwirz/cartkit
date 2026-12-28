@@ -2,7 +2,7 @@
 
 Status: Living document · Date: 2026-12-28 · Owner: Dan
 
-How a ROM is laid out in this repo and how it appears on the [site](site/README.md). The decision is [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md). **Nothing here is built yet** (section 7). What each ROM does stays in its own spec ([cartkit](spec.md), [mow](mow-spec.md)).
+How a ROM is laid out in this repo and how it appears on the [site](site/README.md). The decision is [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md). **Only the folder move (slice 1 of section 7) is built**: there are no manifests, generated site or menu yet. What each ROM does stays in its own spec ([cartkit](spec.md), [mow](mow-spec.md)).
 
 Items marked **(unverified)** were not checked by running code or against a source.
 
@@ -99,7 +99,7 @@ Dan chose the menu (mock-up, 2026-12-28) over a row of pictures.
 
 ## 7. Slices (one PR each)
 
-1. **Move cartkit** to `roms/cartkit/` and the header to `shared/`. Done when tests pass and `cartkit.nes` and `mow.nes` are byte-for-byte what they were (expected, **unverified** until run). Updates `README.md`, `CLAUDE.md`, `docs/dev-loop.md`, `docs/spec.md` and `tools/`.
+1. **Move cartkit** to `roms/cartkit/` and the header to `shared/`. Done when tests pass and `cartkit.nes` and `mow.nes` are byte-for-byte what they were. Updates `README.md`, `CLAUDE.md`, `docs/dev-loop.md`, `docs/spec.md` and `tools/`. **Built**: both ROMs hashed the same before and after.
 2. **Manifests and shared rules.** `rom.toml` for both, `rom.mk` for `mow`, the `Makefile` finds ROMs, shared tests, CI uploads by pattern. The ROMs stay byte-for-byte the same.
 3. **Generated site, same look.** The generator reproduces today's pages, toggle included. Pages publishes its output. Done when old and new look the same in a browser.
 4. **The menu.** Replaces the toggle, `theme.js` stops naming `mower`, and a short "adding a ROM" checklist is added.
