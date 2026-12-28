@@ -57,6 +57,28 @@ def test_each_rom_has_its_own_page(site: Path, rom: mksite.Rom) -> None:
     assert Path(rom.site["gif"]).name in local_files(site / rom.site["page"])
 
 
+@pytest.mark.parametrize("page", OLD + sorted({r.site["page"] for r in ROMS} - set(OLD)))
+def test_every_page_has_a_menu_of_every_rom(site: Path, page: str) -> None:
+    text = (site / page).read_text()
+    menu = re.search(r'<details class="menu">.*?</details>', text).group()
+    assert re.findall(r'href="([^"]+)"', menu) == [rom.site["page"] for rom in ROMS]
+    for rom in ROMS:
+        assert rom.site["label"] in menu
+        assert f'src="{Path(rom.site["thumb"]).name}"' in menu
+
+
+@pytest.mark.parametrize("page", [file for file, *_ in mksite.RESEARCH])
+def test_research_pages_list_the_looks_for_the_script(site: Path, page: str) -> None:
+    themes = " ".join(rom.theme for rom in ROMS)
+    assert f'data-themes="{themes}"' in (site / page).read_text()
+
+
+def test_the_script_names_no_rom(site: Path) -> None:
+    script = (site / "theme.js").read_text()
+    for rom in ROMS:
+        assert not re.search(rf"\b({rom.name}|{rom.theme})\b", script), rom.name
+
+
 def test_no_file_that_a_page_or_the_style_sheet_names_is_missing(site: Path) -> None:
     named = set().union(*(local_files(page) for page in site.glob("*.html")))
     named |= set(mksite.CSS_URL.findall((site / "style.css").read_text()))
