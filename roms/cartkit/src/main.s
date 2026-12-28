@@ -1,7 +1,8 @@
-; Slice 3: boot, load palettes, draw a brick floor, show one sprite and move it with the
-; d-pad. The frame loop (ADR 0009): the NMI handler (fired by the PPU at the start of
+; Boot, load palettes, draw a brick floor, show the ship and move it with the d-pad.
+; The ship is 16x16 pixels, made of four 8x8 sprites, with a fifth sprite behind it for
+; the flame. The frame loop (ADR 0009): the NMI handler (fired by the PPU at the start of
 ; every vertical blank) copies the sprite table to the PPU and reads the controller; the
-; main loop waits for that, then moves the sprite.
+; main loop waits for that, then moves the ship.
 ;
 ; Hardware facts here come from general knowledge and are UNVERIFIED until the tests and
 ; a run in Mesen have confirmed them. Registers used:
@@ -47,24 +48,37 @@ OAM_TILE  = 1               ; tile number within the sprite pattern table
 OAM_ATTR  = 2               ; bits 0-1 palette, bit 5 behind background, bit 6/7 flip
 OAM_X     = 3               ; left edge
 
-; Where the sprite starts and how far it may go. The floor is the two tile rows
-; at y = 208-223, so the sprite's bottom edge (Y + 8) stops at 207.
-SPRITE_START_X = 128
-SPRITE_START_Y = 119
-X_MIN = 0
-X_MAX = 248                 ; 256 - 8: the sprite's right edge stays on screen
+; Where the ship starts and how far it may go, as the top-left of its 16x16 box. The
+; flame sits FLAME_DX pixels to the left of that box, so X stops short of 0 to keep it on
+; screen. The floor starts at y = 208 and a sprite is drawn one line below its Y byte, so
+; Y stops at 191 (lines 192-207).
+SHIP_START_X = 120
+SHIP_START_Y = 111
+FLAME_DX = 7
+FLAME_DY = 4                ; lines the flame up with the middle of the ship
+X_MIN = FLAME_DX
+X_MAX = 240                 ; 256 - 16
 Y_MIN = 7                   ; top edge at y = 8, clear of the top overscan lines
-Y_MAX = 199
+Y_MAX = 191
 
 BRICK_TILE = 1              ; tile 1 of roms/cartkit/assets/background.png
-SHIP_TILE  = 1              ; tile 1 of roms/cartkit/assets/sprites.png
+SHIP_TILE  = 1              ; tiles 1-4 of roms/cartkit/assets/sprites.png: top left,
+                            ; top right, bottom left, bottom right
+FLAME_TILE = 5              ; tiles 5 and 6: the two frames of the flame
+FLAME_ATTR = 1              ; sprite palette 1
+FLAME_RATE = %00001000      ; this bit of the frame counter picks the flame's frame, so
+                            ; it changes every 8 frames
 
 .segment "ZEROPAGE"
 buttons:  .res 1            ; controller state, written by the NMI handler
 nmi_flag: .res 1            ; set to 1 by the NMI handler, cleared by the main loop
+ship_x:   .res 1            ; left edge of the ship
+ship_y:   .res 1            ; OAM Y of the ship's top half (drawn one line lower)
+frames:   .res 1            ; counts frames, wrapping at 256; times the flame
 
 .segment "OAM"
-oam:      .res 256          ; shadow sprite table at $0200; sprite 0 is the first 4 bytes
+oam:      .res 256          ; shadow sprite table at $0200; sprites 0-3 are the ship (sprite
+                            ; 0 its top left, ADR 0009), sprite 4 is the flame
 
 .segment "CODE"
 
@@ -149,22 +163,20 @@ reset:
     dex
     bne @floor
 
-    ; Hide all 64 sprites, then set up sprite 0. The PPU draws a sprite whose Y is $EF
-    ; or more below the visible screen, so $FF parks it off screen (unverified).
+    ; Hide all 64 sprites, then draw the ship where it starts. The PPU draws a sprite
+    ; whose Y is $EF or more below the visible screen, so $FF parks it off screen
+    ; (unverified).
     lda #$FF
     ldx #0
 @hide:
     sta oam,x
     inx
     bne @hide
-    lda #SPRITE_START_Y
-    sta oam+OAM_Y
-    lda #SHIP_TILE
-    sta oam+OAM_TILE
-    lda #0
-    sta oam+OAM_ATTR    ; sprite palette 0, in front of the background, no flip
-    lda #SPRITE_START_X
-    sta oam+OAM_X
+    lda #SHIP_START_X
+    sta ship_x
+    lda #SHIP_START_Y
+    sta ship_y
+    jsr draw_ship
 
     lda #$00
     sta PPUADDR         ; point the PPU address back at $0000, away from video memory,
@@ -183,45 +195,98 @@ main_loop:
     beq @wait           ; spin until the NMI handler has run for this frame
     lda #0
     sta nmi_flag
-    jsr update_sprite
+    inc frames
+    jsr update_ship
+    jsr draw_ship
     jmp main_loop
 
-; Moves sprite 0 one pixel per frame in each held d-pad direction, within the bounds
-; above. Pressing opposite directions cancels out. This is short enough to finish
-; long before the next vblank, so the DMA copy never sees a half-updated sprite.
-update_sprite:
+; Moves the ship one pixel per frame in each held d-pad direction, within the bounds
+; above. Pressing opposite directions cancels out.
+update_ship:
     lda buttons
     and #BTN_RIGHT
     beq @no_right
-    lda oam+OAM_X
+    lda ship_x
     cmp #X_MAX
     bcs @no_right       ; carry set means X >= X_MAX: already at the right edge
-    inc oam+OAM_X
+    inc ship_x
 @no_right:
     lda buttons
     and #BTN_LEFT
     beq @no_left
-    lda oam+OAM_X
+    lda ship_x
     cmp #X_MIN+1
     bcc @no_left        ; carry clear means X < X_MIN+1: already at the left edge
-    dec oam+OAM_X
+    dec ship_x
 @no_left:
     lda buttons
     and #BTN_UP
     beq @no_up
-    lda oam+OAM_Y
+    lda ship_y
     cmp #Y_MIN+1
     bcc @no_up
-    dec oam+OAM_Y       ; smaller Y is higher on the screen
+    dec ship_y          ; smaller Y is higher on the screen
 @no_up:
     lda buttons
     and #BTN_DOWN
     beq @no_down
-    lda oam+OAM_Y
+    lda ship_y
     cmp #Y_MAX
     bcs @no_down
-    inc oam+OAM_Y
+    inc ship_y
 @no_down:
+    rts
+
+; Writes the ship's five sprites into the shadow table from ship_x and ship_y. The NMI
+; handler copies that table to the PPU at the next vertical blank (OAMDMA). Moving and
+; drawing are short enough to finish long before then, so it never copies half a ship.
+draw_ship:
+    ; The four ship sprites: X counts bytes into the table (4 per sprite), Y counts
+    ; sprites. Their tiles are in a row in the sheet, in the same order as `ship_dx`.
+    ldx #0
+    ldy #0
+@part:
+    lda ship_y
+    clc                 ; ADC also adds the carry flag, so clear it first
+    adc ship_dy,y
+    sta oam+OAM_Y,x
+    tya
+    clc
+    adc #SHIP_TILE
+    sta oam+OAM_TILE,x
+    lda #0
+    sta oam+OAM_ATTR,x  ; sprite palette 0, in front of the background, no flip
+    lda ship_x
+    clc
+    adc ship_dx,y
+    sta oam+OAM_X,x
+    inx
+    inx
+    inx
+    inx
+    iny
+    cpy #4
+    bne @part
+
+    ; The flame, sprite 4: X is now 16, its place in the table.
+    lda ship_y
+    clc
+    adc #FLAME_DY
+    sta oam+OAM_Y,x
+    ldy #FLAME_TILE
+    lda frames
+    and #FLAME_RATE
+    beq @tile
+    iny                 ; the other frame
+@tile:
+    tya
+    sta oam+OAM_TILE,x
+    lda #FLAME_ATTR
+    sta oam+OAM_ATTR,x
+    lda ship_x
+    sec                 ; SBC borrows when carry is clear, so set it first
+    sbc #FLAME_DX       ; cannot go below 0: ship_x never goes below X_MIN
+    sta oam+OAM_X,x
     rts
 
 ; Reads controller 1 into `buttons`. Writing 1 then 0 to JOY1 latches the current button
@@ -259,6 +324,12 @@ irq:
     rti
 
 .segment "RODATA"
+; Where each of the four ship sprites sits inside the ship's 16x16 box.
+ship_dx:
+    .byte 0, 8, 0, 8
+ship_dy:
+    .byte 0, 0, 8, 8
+
 .include "palette.inc"
 
 .segment "VECTORS"
