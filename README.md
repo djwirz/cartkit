@@ -41,7 +41,7 @@ To watch them you also need Mesen 2, in its maintained fork [MesenCE](https://gi
 ```
 make run             # the spaceship
 make run ROM=mow     # the mower
-make run ROM=backyard  # a backyard, so far still (docs/backyard-spec.md)
+make run ROM=backyard  # a backyard fire that annoys the neighbour (docs/backyard-spec.md)
 ```
 
 This has been set up on one Intel Mac only; [the setup notes](docs/dev-loop.md#setting-up-mesen-on-macos) cover where `make` looks for Mesen and a problem with SDL2. Apple Silicon, Windows and real hardware have not been tried.
