@@ -1,4 +1,4 @@
-; mow: a person with a mower drives up and down a golf hole with nobody at the
+; mow: a person with a mower drives round an island golf hole with nobody at the
 ; controls, leaving light and dark stripes and then leaving the screen. The stripes hold
 ; for a while, the grass grows back a few tiles at a time, and it starts again, forever.
 ; docs/mow-spec.md.
@@ -37,12 +37,13 @@ PPUMASK_SHOW = %00011110    ; show background and sprites, including the leftmos
 
 ; The hole itself is drawn in roms/mow/assets/course.txt and turned into course.inc by
 ; tools/mkcourse.py (ADR 0013): the tile map, the palette areas, the route, the flag.
-; Tile numbers 1-5 are uncut grass (a full tile and four rounded corners). The same
-; shapes follow twice more, cut light and cut dark, so cutting a tile adds 5 or 10.
+; Tile numbers 1-10 are uncut grass: fairway, then green, each a full tile and four
+; rounded corners. The same ten follow twice more, cut light and cut dark, so cutting a
+; tile adds 10 or 20 whichever grass it is (ADR 0015).
 UNCUT_FIRST = 1
-UNCUT_END   = 6             ; one past the last tile that can be mowed
-TONE_LIGHT  = 5             ; left behind when driving up the screen
-TONE_DARK   = 10            ; left behind when driving down
+UNCUT_END   = 11            ; one past the last tile that can be mowed
+TONE_LIGHT  = 10            ; left behind when driving up the screen
+TONE_DARK   = 20            ; left behind when driving down
 
 ROWS = 30                   ; rows of tiles on the screen
 FLAG_TILE = 7               ; the flag's two sprites: tiles 7 and 8
@@ -51,7 +52,7 @@ FLAG_TILE = 7               ; the flag's two sprites: tiles 7 and 8
 START_Y = 255               ; off the bottom of the screen: the mower drives in and out
 
 ; Frames per tick. Everything moves on this one clock: a tick drives the mower one pixel,
-; counts down the hold, or half grows a tile back. 10 makes a full mow take about five minutes
+; counts down the hold, or half grows a tile back. 10 makes a full mow of the island take three to four minutes
 ; at about 60 frames a second. It lives in RAM (`pace`) so that tests can speed it up.
 PACE = 10
 
@@ -60,6 +61,8 @@ END   = 0
 UP    = 1
 DOWN  = 2
 RIGHT = 3
+LEFT  = 4
+TRAVEL_BIT = %10000000      ; set on a leg that drives without cutting
 
 ; What the ROM is doing (`state`).
 MOWING  = 0
@@ -263,8 +266,11 @@ drive:
     ; Mowing: move one pixel along the route, and queue any tiles just reached.
     ldx leg
     lda route,x             ; this leg's direction
+    and #<~TRAVEL_BIT
     cmp #RIGHT
     beq @right
+    cmp #LEFT
+    beq @left
     sta heading
     cmp #UP
     beq @up
@@ -280,14 +286,20 @@ drive:
     cmp #7
     bne @advance            ; not yet on the bottom line of a tile row
 @cut:
-    jsr cut_row
+    lda route,x
+    bmi @advance            ; bit 7 set: travelling, so nothing is cut
+    jsr cut_row             ; this uses X
     jmp @advance
 @right:
-    inc mower_x             ; turns are in the rough, so nothing is cut
+    inc mower_x             ; sideways: turns and the walk to the bridge cut nothing
+    jmp @advance
+@left:
+    dec mower_x
 
 @advance:
     dec leg_left
     bne @done
+    ldx leg
     inx                     ; next leg: each is two bytes
     inx
     stx leg

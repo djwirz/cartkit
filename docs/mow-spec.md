@@ -8,7 +8,7 @@ Items marked **(unverified)** were not checked by running code or against a sour
 
 ## 1. What you see
 
-Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going. Today it still shows one mainland hole on one screen** (slices 1-3, section 7).
+Dan approved these mock-ups on 2026-12-28. They set the look and the order of events; they are not the ROM. **Sections 1 and 2 say where the ROM is going. Today it shows the overview only**: the island hole with straight stripes, mowed from the map (slices 1-4, section 7).
 
 ![Mock-up of a whole round](mow/journey.gif)
 
@@ -88,7 +88,7 @@ The background is a grid of 32x30 tiles of 8x8 pixels, held in the PPU's *nameta
 
 ## 5. The route
 
-Routes are lists in the ROM of straight legs and turns; there is no path finding while running. Today's one is generated at build time from the drawing of the hole, `roms/mow/assets/course.txt` ([ADR 0013](adr/0013-course-as-text.md)). Each view will have its own drawing and route, the green's lanes running diagonally. Only grass tiles change. The build fails if the mower would drive over sand, water or a tree.
+Routes are lists in the ROM of straight legs and turns; there is no path finding while running. Today's one, the overview's, mows the near shore, crosses the bridge, mows the green and drives back. It is generated at build time from the drawing of the hole, `roms/mow/assets/course.txt` ([ADR 0013](adr/0013-course-as-text.md), [ADR 0015](adr/0015-grass-heights-and-route-by-section.md)). Each view will have its own drawing and route, the green's lanes running diagonally. Only grass tiles change. The build fails if the mower would drive over sand, water or a tree.
 
 ## 6. Testing
 
@@ -101,7 +101,7 @@ Routes are lists in the ROM of straight legs and turns; there is no path finding
 1. **A mower that drives itself and stripes a plain fairway** (built).
 2. **The calm loop** (built). Hold, grow back, start again; the speed byte; the more-than-one-cycle test.
 3. **The golf hole** (built). One mainland hole on one screen.
-4. **The island overview.** The island hole replaces the current one, in the new grass colours, straight stripes.
+4. **The island overview** (built). The island hole in the new grass colours, straight stripes. At the current speed a mow takes about three and a half minutes and a round about five.
 5. **The mower.** Walking steps, turns, a diagonal drawing; the diagonal green.
 6. **The journey.** Close views of tee, fairway and green; the wipe and the walk across the map.
 7. **Night.**

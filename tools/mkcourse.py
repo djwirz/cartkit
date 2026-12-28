@@ -2,12 +2,15 @@
 
 The drawing is 30 lines of 32 characters, one per 8x8 tile:
 
-    .  rough        ,  rough with a tuft      g  grass to be mowed
-    F  grass with the flag standing in it     s  sand      w  water      t  tree
+    .  rough        ,  rough with a tuft      g  fairway or tee, to be mowed
+    G  green, mowed shorter                   F  green with the flag standing in it
+    c  collar and bridge: short grass that is never mowed
+    s  sand         w  water                  t  tree
 
 The output is an assembly include: the 960 tile numbers, the 64 attribute bytes that
-pick a palette for each 16x16 area, and the mower's route. Trees are 16x16 and must sit
-on even columns and rows.
+pick a palette for each 16x16 area, and the mower's route: the fairway and tee first,
+then over the bridge to the green, and back (ADR 0015). Trees are 16x16 and must sit on
+even columns and rows.
 
 Usage: python tools/mkcourse.py roms/mow/assets/course.txt -o build/mow/course.inc
 """
@@ -18,17 +21,23 @@ from dataclasses import dataclass
 from pathlib import Path
 
 COLUMNS, ROWS = 32, 30
-KNOWN = ".,gFswt"
-GRASS = "gF"
+KNOWN = ".,gGFcswt"
+FAIRWAY, GREEN = "g", "GF"
+SHORT = "gGc"  # kinds that count as grass when rounding the collar's corners
 
 # Tile numbers in roms/mow/assets/background.png. Each block of five is a full tile
 # followed by its four rounded corners: north-west, north-east, south-west, south-east.
-UNCUT, LIGHT, DARK, TUFT, SAND, WATER, TREE = 1, 6, 11, 16, 17, 22, 27
-# Background palette for each feature (roms/mow/assets/palettes.toml). Grass and rough
-# look the same in all four, so they go with whatever shares their 16x16 area.
-PALETTE = {"s": 1, "w": 2, "t": 3}
+# The mowable blocks come as uncut, light, dark, each fairway then green, so that cutting
+# a tile adds the same number whichever grass it is.
+UNCUT, UNCUT_GREEN, LIGHT, DARK = 1, 6, 11, 21
+TUFT, COLLAR, SAND, WATER, TREE = 31, 32, 37, 42, 47
+# Background palette for each feature that needs its own colour 3
+# (roms/mow/assets/palettes.toml). Rough and fairway look the same in all four.
+PALETTE = {"G": 0, "s": 1, "w": 2, "t": 3}
+HAZARDS = "swt"  # the mower must never drive over these
 
-END, UP, DOWN, RIGHT = 0, 1, 2, 3
+END, UP, DOWN, RIGHT, LEFT = 0, 1, 2, 3, 4
+TRAVEL = 0x80  # added to a direction: drive without cutting
 LANE = 16  # pixels: the mower cuts two tiles
 EDGE_Y = 255  # off the bottom of the screen: where the mower drives in and out
 MIN_Y = 16  # any higher and the mower's picture would leave the top of the screen
@@ -63,14 +72,15 @@ def _kind(lines: list[str], row: int, column: int) -> str:
     if not (0 <= row < ROWS and 0 <= column < COLUMNS):
         return "."
     char = lines[row][column]
-    return "g" if char == "F" else char
+    return "G" if char == "F" else char
 
 
 def _corner(lines: list[str], row: int, column: int) -> int:
     """0 for a full tile, or 1-4 when two sides that meet at a corner are both edges."""
     kind = _kind(lines, row, column)
-    north, south = (_kind(lines, row + d, column) != kind for d in (-1, 1))
-    west, east = (_kind(lines, row, column + d) != kind for d in (-1, 1))
+    inside = SHORT if kind == "c" else kind
+    north, south = (_kind(lines, row + d, column) not in inside for d in (-1, 1))
+    west, east = (_kind(lines, row, column + d) not in inside for d in (-1, 1))
     for number, edges in enumerate(
         ((north, west), (north, east), (south, west), (south, east)), start=1
     ):
@@ -86,6 +96,10 @@ def tile_map(lines: list[str]) -> bytes:
             kind = _kind(lines, row, column)
             if kind == "g":
                 out.append(UNCUT + _corner(lines, row, column))
+            elif kind == "G":
+                out.append(UNCUT_GREEN + _corner(lines, row, column))
+            elif kind == "c":
+                out.append(COLLAR + _corner(lines, row, column))
             elif kind == "s":
                 out.append(SAND + _corner(lines, row, column))
             elif kind == "w":
@@ -113,8 +127,8 @@ def attribute_table(lines: list[str]) -> bytes:
             } & PALETTE.keys()
             if len(features) > 1:
                 raise CourseError(
-                    f"rows {top}-{top + 1}, columns {left}-{left + 1}: sand, water and trees "
-                    "cannot share a 16x16 area (one palette each)"
+                    f"rows {top}-{top + 1}, columns {left}-{left + 1}: green, sand, water and "
+                    "trees cannot share a 16x16 area (one palette each)"
                 )
             if features:
                 shift = (top % 4) * 2 + (left % 4)  # 0, 2, 4 or 6
@@ -122,11 +136,11 @@ def attribute_table(lines: list[str]) -> bytes:
     return bytes(out)
 
 
-def lanes(lines: list[str]) -> list[tuple[int, int, int]]:
+def lanes(lines: list[str], kinds: str) -> list[tuple[int, int, int]]:
     """(left column, first grass row, last grass row) for each two-column lane."""
-    grass = [(r, c) for r in range(ROWS) for c in range(COLUMNS) if lines[r][c] in GRASS]
+    grass = [(r, c) for r in range(ROWS) for c in range(COLUMNS) if lines[r][c] in kinds]
     if not grass:
-        raise CourseError("there is no grass to mow")
+        return []
     first = min(c for _, c in grass) // 2 * 2
     last = max(c for _, c in grass) // 2 * 2
     out = []
@@ -140,39 +154,84 @@ def lanes(lines: list[str]) -> list[tuple[int, int, int]]:
     return out
 
 
+def bridge_x(lines: list[str]) -> int:
+    """The middle of the bridge: the collar in the lowest row that has water in it."""
+    wet = [line for line in lines if "w" in line]
+    columns = [c for c, char in enumerate(wet[-1]) if char == "c"] if wet else []
+    if len(columns) != 2 or columns[1] != columns[0] + 1:
+        raise CourseError("the way to the green must be one bridge of collar, 2 tiles wide")
+    return columns[1] * 8
+
+
+class _Route:
+    """Collects legs while keeping track of where the mower is."""
+
+    def __init__(self, x: int) -> None:
+        self.start = self.x = x
+        self.y = EDGE_Y
+        self.legs: list[tuple[int, int]] = []
+
+    def _leg(self, code: int, length: int) -> None:
+        while length:  # a leg's length is one byte
+            step = min(length, 255)
+            self.legs.append((code, step))
+            length -= step
+
+    def across(self, x: int) -> None:
+        self._leg((RIGHT if x > self.x else LEFT) | TRAVEL, abs(x - self.x))
+        self.x = x
+
+    def vertical(self, y: int, mow: bool) -> None:
+        if not MIN_Y <= y <= EDGE_Y:
+            raise CourseError("the grass is too close to the screen edge")
+        self._leg((UP if y < self.y else DOWN) | (0 if mow else TRAVEL), abs(y - self.y))
+        self.y = y
+
+    def mow(self, plan: list[tuple[int, int, int]]) -> None:
+        """Up and down the lanes in turn, each as far as it and the next one need."""
+        for number, (left, top, bottom) in enumerate(plan):
+            self.across(left * 8 + 8)
+            following = plan[number + 1] if number + 1 < len(plan) else plan[number]
+            if number % 2 == 0:
+                self.vertical(min(top, following[1]) * 8 - 1, mow=True)
+            else:
+                self.vertical(max(bottom, following[2]) * 8 + 8, mow=True)
+
+
 def route(lines: list[str]) -> list[tuple[int, int]]:
-    """Up and down the lanes in turn, each only as far as its grass, turning in the rough."""
-    plan = lanes(lines)
-    legs: list[tuple[int, int]] = []
-    y = EDGE_Y
-    for number, (_, top, bottom) in enumerate(plan):
-        heading = UP if number % 2 == 0 else DOWN
-        if number == len(plan) - 1:
-            end = EDGE_Y
-        elif heading == UP:
-            end = min(top, plan[number + 1][1]) * 8 - 8
-        else:
-            end = max(bottom, plan[number + 1][2]) * 8 + 16
-        if not MIN_Y <= end <= EDGE_Y:
-            raise CourseError(f"lane {number}: the grass is too close to the screen edge")
-        legs.append((heading, abs(end - y)))
-        y = end
-        if number < len(plan) - 1:
-            legs.append((RIGHT, LANE))
-    _check_clear(lines, legs, plan[0][0] * 8 + 8)
-    return legs
+    """Drive in from below, mow the fairway and tee, then the green, and drive off."""
+    near, green = lanes(lines, FAIRWAY), lanes(lines, GREEN)
+    if not near and not green:
+        raise CourseError("there is no grass to mow")
+    plan = _Route((near or green)[0][0] * 8 + 8)
+    plan.mow(near)
+    if near and green:
+        bridge = bridge_x(lines)
+        landing = max(bottom for _, _, bottom in green) * 8 + 8
+        plan.across(bridge)
+        plan.vertical(landing, mow=False)
+        plan.mow(green)
+        plan.vertical(landing, mow=False)
+        plan.across(bridge)
+    else:
+        plan.mow(green)
+    plan.vertical(EDGE_Y, mow=False)
+    _check_clear(lines, plan.legs, plan.start)
+    return plan.legs
 
 
 def _check_clear(lines: list[str], legs: list[tuple[int, int]], x: int) -> None:
-    """The mower's picture (16 wide, up to 16 above and below) must miss every feature."""
+    """The mower's picture must miss every hazard. It is 16 pixels wide and covers from
+    8 above its position to 15 below, whichever way it faces (sprite offsets, main.s)."""
     y = EDGE_Y
-    for heading, length in legs:
+    for code, length in legs:
+        heading = code & ~TRAVEL
         for _ in range(length):
-            x += heading == RIGHT
+            x += {RIGHT: 1, LEFT: -1}.get(heading, 0)
             y += {UP: -1, DOWN: 1}.get(heading, 0)
-            for row in range((y - 16) // 8, min((y + 15) // 8, ROWS - 1) + 1):
+            for row in range((y - 8) // 8, min((y + 15) // 8, ROWS - 1) + 1):
                 for column in range((x - 8) // 8, (x + 7) // 8 + 1):
-                    if _kind(lines, row, column) in PALETTE:
+                    if _kind(lines, row, column) in HAZARDS:
                         raise CourseError(f"the mower would drive over row {row}, column {column}")
 
 
@@ -186,7 +245,7 @@ def build(path: Path) -> Course:
         tiles=tile_map(lines),
         attributes=attribute_table(lines),
         legs=route(lines),
-        start_x=lanes(lines)[0][0] * 8 + 8,
+        start_x=(lanes(lines, FAIRWAY) or lanes(lines, GREEN))[0][0] * 8 + 8,
         flag_x=flag_column * 8,
         flag_y=flag_row * 8,
     )
