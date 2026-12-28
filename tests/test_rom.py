@@ -7,6 +7,7 @@ import pytest
 
 import mkpalette
 import png2chr
+import png2screen
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "roms" / "cartkit" / "assets"
@@ -49,11 +50,12 @@ def test_vectors_point_into_prg(rom: bytes) -> None:
 
 def test_chr_area_holds_background_then_sprite_tiles(rom: bytes) -> None:
     chr_start = HEADER_SIZE + PRG_SIZE
-    background = png2chr.convert(ASSETS / "background.png", size=4096)
+    background, screen = png2screen.convert(ASSETS / "scene.png")
     sprites = png2chr.convert(ASSETS / "sprites.png", size=4096)
     assert rom[chr_start : chr_start + 4096] == background
     assert rom[chr_start + 4096 : chr_start + 8192] == sprites
     assert any(background) and any(sprites), "the sheets should not be empty"
+    assert rom[HEADER_SIZE:chr_start].count(screen) == 1, "the screen should be in PRG once"
 
 
 def test_palette_block_is_in_prg_and_backdrop_is_first_colour(rom: bytes) -> None:

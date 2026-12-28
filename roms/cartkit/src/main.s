@@ -1,4 +1,4 @@
-; Boot, load palettes, draw a brick floor, show the ship and move it with the d-pad.
+; Boot, load palettes, draw the sky, hills and brick floor, show the ship and move it with the d-pad.
 ; The ship is 16x16 pixels, made of four 8x8 sprites, with a fifth sprite behind it for
 ; the flame. The frame loop (ADR 0009): the NMI handler (fired by the PPU at the start of
 ; every vertical blank) copies the sprite table to the PPU and reads the controller; the
@@ -61,7 +61,7 @@ X_MAX = 240                 ; 256 - 16
 Y_MIN = 7                   ; top edge at y = 8, clear of the top overscan lines
 Y_MAX = 191
 
-BRICK_TILE = 1              ; tile 1 of roms/cartkit/assets/background.png
+SCREEN_PAGES = 4            ; the screen is 1024 bytes: four lots of 256
 SHIP_TILE  = 1              ; tiles 1-4 of roms/cartkit/assets/sprites.png: top left,
                             ; top right, bottom left, bottom right
 FLAME_TILE = 5              ; tiles 5 and 6: the two frames of the flame
@@ -75,6 +75,7 @@ nmi_flag: .res 1            ; set to 1 by the NMI handler, cleared by the main l
 ship_x:   .res 1            ; left edge of the ship
 ship_y:   .res 1            ; OAM Y of the ship's top half (drawn one line lower)
 frames:   .res 1            ; counts frames, wrapping at 256; times the flame
+pointer:  .res 2            ; an address (low byte, high byte) for reading through
 
 .segment "OAM"
 oam:      .res 256          ; shadow sprite table at $0200; sprites 0-3 are the ship (sprite
@@ -133,35 +134,7 @@ reset:
     cpx #32
     bne @palette
 
-    ; Clear the nametables. A nametable is the grid of tile numbers the background draws
-    ; (32x30 tiles plus attribute bytes, about 1 KiB each); the PPU's 2 KiB of nametable
-    ; RAM at $2000-$27FF is NOT zeroed at power-on (seen in cynes: half the screen showed
-    ; tiles once real tiles existed; real hardware unverified). Tile 0 is blank in our art.
-    lda #$20
-    sta PPUADDR
-    lda #$00
-    sta PPUADDR         ; PPU address = $2000
-    tax                 ; X = 0 (256 writes per page)
-    ldy #8              ; 8 pages x 256 bytes = 2 KiB
-@nametable:
-    sta PPUDATA         ; A = 0; the address advances after every write
-    inx
-    bne @nametable
-    dey
-    bne @nametable
-
-    ; Draw the floor: nametable rows 26 and 27 (32 tiles each) of the first nametable.
-    ; Row r starts at $2000 + r*32, so row 26 is $2340.
-    lda #$23
-    sta PPUADDR
-    lda #$40
-    sta PPUADDR
-    lda #BRICK_TILE
-    ldx #64             ; 2 rows x 32 tiles
-@floor:
-    sta PPUDATA
-    dex
-    bne @floor
+    jsr draw_screen
 
     ; Hide all 64 sprites, then draw the ship where it starts. The PPU draws a sprite
     ; whose Y is $EF or more below the visible screen, so $FF parks it off screen
@@ -199,6 +172,35 @@ main_loop:
     jsr update_ship
     jsr draw_ship
     jmp main_loop
+
+; Copies the background into the first nametable, PPU $2000: 960 tile numbers and then
+; the 64 bytes of the attribute table, which picks a palette for each 16x16 block. The
+; nametable is not zeroed at power-on, and this overwrites all of it. Rendering must be
+; off: it takes far longer than one vertical blank.
+;
+; 1024 bytes is more than the 8-bit X or Y register can count, so the source address is
+; kept in two zero-page bytes. `lda (pointer),y` reads from that address plus Y; after
+; every 256 bytes the high byte goes up by one.
+draw_screen:
+    lda #$20
+    sta PPUADDR         ; high byte first
+    lda #$00
+    sta PPUADDR         ; PPU address = $2000
+    lda #<screen        ; < is the low byte of an address, > the high byte
+    sta pointer
+    lda #>screen
+    sta pointer+1
+    ldx #SCREEN_PAGES
+    ldy #0
+@byte:
+    lda (pointer),y
+    sta PPUDATA         ; the PPU address moves on by one after every write
+    iny
+    bne @byte           ; Y wraps to 0 after 256 bytes
+    inc pointer+1
+    dex
+    bne @byte
+    rts
 
 ; Moves the ship one pixel per frame in each held d-pad direction, within the bounds
 ; above. Pressing opposite directions cancels out.
@@ -331,6 +333,9 @@ ship_dy:
     .byte 0, 0, 8, 8
 
 .include "palette.inc"
+; The background screen, from roms/cartkit/assets/scene.png (tools/png2screen.py).
+screen:
+    .incbin "screen.bin"
 
 .segment "VECTORS"
     .word nmi           ; $FFFA: NMI (vertical blank)
