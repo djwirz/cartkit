@@ -1,6 +1,6 @@
 # cartkit: spec
 
-Status: Living document (PR #1 merged; updated in slices 1-4) · Date: 2026-12-15 · Owner: Dan
+Status: Living document (updated in slices 1-4 and for the cruise scope, 2026-12-28) · Date: 2026-12-15 · Owner: Dan
 
 This spec is for the first ROM. The second, a self-driving golf course mower, has its own: [mow-spec.md](mow-spec.md). How ROMs are laid out from here on, and how they appear on the site: [roms-spec.md](roms-spec.md).
 
@@ -12,7 +12,7 @@ Dan wants to make a Nintendo ROM. The first thing a game needs is not a game but
 
 ## 2. Non-goals
 
-A game; sound; scrolling; animation; mappers beyond NROM ([ADR 0003](adr/0003-nrom-mapper.md)); C code ([ADR 0002](adr/0002-ca65-assembly-only.md)); flash-cart or real-hardware support; a release pipeline for the ROM (the one thing published is the plain-language page in `docs/site/`, to GitHub Pages); any commercial ROM or Nintendo asset.
+A game; sound; scrolling and animation beyond what the cruise scope in section 6 names (that scope lifted the first milestone's ban on both); mappers beyond NROM ([ADR 0003](adr/0003-nrom-mapper.md)); C code ([ADR 0002](adr/0002-ca65-assembly-only.md)); flash-cart or real-hardware support; a release pipeline for the ROM (the one thing published is the plain-language page in `docs/site/`, to GitHub Pages); any commercial ROM or Nintendo asset.
 
 ## 3. Appetite
 
@@ -56,6 +56,45 @@ Makefile        rom, run, test, watch, clean
 5. **Optional (done):** README GIF from an emulator capture (`make gif`, `cynes`, [docs/ship.gif](ship.gif)); [case study](case-study.md) with how it was built and what went wrong.
 
 Milestone is done when slice 3 merges. The goal "a fast dev loop" is done when slice 4 merges. Slice 5 was optional and is done.
+
+### Cruise: a round-out of the ROM and its page
+
+New scope. Dan approved these mock-ups on 2026-12-28, over a "hover" version with a still sky. **None of it is built yet.** It is still not a game.
+
+![Mock-up of the game: a side-on ship with a flame, clouds, two bands of hills and a scrolling brick floor](cruise/game-mockup.gif)
+
+*A mock-up drawn outside the ROM, in the colours `cynes` shows. The ship's flight path is made up.*
+
+![Mock-up of the page: the same sky, clouds, hills and ship](cruise/page-mockup.png)
+
+*A mock-up of `cartkit`'s page. The bar at the top right belongs to the mock-up. When built, the bottom strip hides whatever scrolls behind it.*
+
+**The game**
+- **Ship:** 16x16 pixels (four sprites), side-on, always facing right, in the three colours the ship has now. Behind it, one flame sprite with two frames that alternate, in a second sprite palette (red, orange, white).
+- **Moving it:** the d-pad as now. The bounds shrink so the whole ship stays on screen and above the floor, with room for the flame at the left edge.
+- **Sky:** flat white clouds with a pale base and two flat bands of green hills, in two more background palettes (three of four in use). No dithering or texture.
+- **Motion:** the floor and sky drift left whether or not a button is held. The floor moves about half a pixel a frame and the sky about half as fast as the floor.
+
+**The page:** the same clouds (still, at the sides, hidden on narrow screens) and hills, and the new ship crossing the bottom strip. The words change to say what the ROM then does.
+
+**Slices** (one PR each)
+
+6. **Ship and flame.** New sprite tiles and palette; the ship is a group of four sprites.
+7. **Clouds and hills**, still. This needs the attribute table (which palette each 16x16 block uses), not written today. The mock-up's sky needed about 74 of the 256 background tiles.
+8. **The drift**, floor and sky together at the floor's speed.
+9. **The slower sky.** The scroll (`PPUSCROLL`) is changed partway down the frame, when the PPU reports "sprite 0 hit" (`PPUSTATUS` bit 6) at the floor. An ADR in this PR records the choice, because it gives sprite 0 a fixed job and the ship moves to later sprites.
+10. **The page theme.** Built as `cartkit`'s theme, so it waits for slice 3 of [roms-spec](roms-spec.md) (the site generator). It does not need the menu.
+
+Until slice 10, the recording on the page shows the new game while the bottom strip still shows the old ship.
+
+**Testing** (behaviour only, as in section 7)
+- White is shared by the ship and the clouds, so the tests can no longer find the ship by colour alone. Slice 6 or 7 replaces that.
+- The test that nothing but the sprite is above the floor goes in slice 7.
+- From slice 8: the background moves with no button pressed, and the ship does not. From slice 9: the floor moves further than the sky in the same time.
+- **Not covered by CI:** whether the split is steady and the NMI work fits in vertical blank. Checked by eye in Mesen.
+- `make gif` must record a whole number of scroll loops, or the GIF jumps when it repeats.
+
+**Unverified until its slice:** that the header's current mirroring lets one screen wrap sideways without a seam (slice 8); that sprite 0 hit gives a steady split (slice 9); that Mesen shows these colours much as `cynes` does.
 
 ## 7. Testing (and what it cannot see)
 

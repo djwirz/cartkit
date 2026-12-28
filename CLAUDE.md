@@ -4,7 +4,8 @@ A NES development loop: build a ROM from ca65 assembly, run it in an emulator, a
 
 ## Status
 All planned slices (1-5) are done: the milestone, the dev loop, the README GIF and the case study. Further work is new scope: spec first, a new ADR for anything expensive to reverse. Read `docs/spec.md` (slice plan in section 6) and `docs/artifact-spec.md` first. Items marked unverified in the spec are not facts yet: check them when their slice comes up.
-Second ROM, `mow` (a self-driving golf course mower): `docs/mow-spec.md` (slices in section 7) and ADR 0011. Dan approves mock-ups of a new look before it is built. The first ROM stays as it is.
+Second ROM, `mow` (a self-driving golf course mower): `docs/mow-spec.md` (slices in section 7) and ADR 0011. Dan approves mock-ups of a new look before it is built. Mower work leaves the first ROM as it is.
+The first ROM's next scope, "cruise" (a bigger ship, a sky and a drifting floor), is in `docs/spec.md` section 6, slices 6-10. Approved, not built.
 Adding ROMs and the site selector: `docs/roms-spec.md` (slices in section 7) and ADR 0018. Agreed. Slices 1 to 3 are built (one folder and `rom.toml` per ROM, the `Makefile` finds them; the shared header is in `shared/`; `tools/mksite.py` generates the site); the menu is not.
 
 ## How we work
