@@ -58,7 +58,7 @@ No controller, no score, no text, no sound.
 
 - **Nothing grows without limit.** Every counter and position is reset each cycle, so hour ten is the same as minute one. A test runs more than one full cycle.
 - **Calm.** Flat colour, gentle changes of view, and the APU (the sound hardware) stays silent.
-- **The host.** On a Mac the display sleeps and an emulator may pause when it is not in front. `caffeinate -d` should keep the display awake, and Mesen has a setting for pausing in the background **(unverified: both, to be checked in slice 8)**.
+- **The host.** On a Mac the display sleeps and an emulator may pause when it is not in front. `caffeinate -d` keeps the display awake, and Mesen's setting for pausing in the background must be off (both checked on 2026-12-28; how to do it is in [dev-loop.md](dev-loop.md#leave-it-running)).
 - **Screens that burn in.** The trees, bunkers and pond never move. On an OLED or plasma screen left on for days that may matter **(unverified)**.
 
 ## 4. What the NES allows, and what that means here
@@ -108,8 +108,9 @@ Routes are lists in the ROM of straight legs and turns; there is no path finding
    - 6b (built): the close views of the fairway and green. Every section is now mowed close up, and a round is just under ten minutes at the shipped pace.
    - 6c (built): the walk across the map, from tee to fairway and from fairway to green.
 7. **Night** (built). The finished hole shows by day for about 15 seconds and by night for as long; the grass grows back in the dark, then day breaks.
-8. **The installation finish.** Leaving it running on a Mac (checked), README and GIF. Then the full mower theme for the website.
-   - 8a (built): the mower's page theme, with a Night / Day button, stills of a round and flags (mock-up approved by Dan). Still to do: the hour-long run watched on the Mac and the README GIF.
+8. **The installation finish** (built). Leaving it running on a Mac (checked), README and GIF. Then the full mower theme for the website.
+   - 8a (built): the mower's page theme, with a Night / Day button, stills of a round and flags (mock-up approved by Dan).
+   - 8b (built): left running in Mesen for over three hours and still mowing correctly; how to leave it running is written up; the README shows the GIF.
 
 Done means: it runs for an hour in Mesen without anything going wrong, and Dan likes watching it.
 
