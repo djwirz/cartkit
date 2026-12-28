@@ -7,6 +7,7 @@ by switching one of them off for a frame: the ship shares white with the clouds 
 flame shares the bricks' colours, so neither can be found by colour.
 """
 
+import itertools
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -142,7 +143,7 @@ def test_the_drift_wraps_round_without_a_seam(game: Game) -> None:
         game.hold(0, 50)
         moved.append(drift(before, game.background()))
     assert None not in moved, f"a picture was not the first one shifted: {moved}"
-    assert any(later < earlier for earlier, later in zip(moved, moved[1:])), "never wrapped"
+    assert any(later < earlier for earlier, later in itertools.pairwise(moved)), "never wrapped"
 
 
 def test_flame_flickers_and_the_ship_holds_still(game: Game) -> None:
