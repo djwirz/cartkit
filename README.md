@@ -17,6 +17,8 @@ make test     # build, then ruff and pytest (tool unit tests, ROM header, size a
 make clean
 ```
 
+Each ROM's source and art are in its own folder, [`roms/cartkit/`](roms/cartkit/) and [`roms/mow/`](roms/mow/); the header file both use is [`shared/header.s`](shared/header.s).
+
 How the loop works, how to set up Mesen on a Mac, and what was slow or wrong along the way: [docs/dev-loop.md](docs/dev-loop.md). What was built, how it was tested, and what went wrong: [docs/case-study.md](docs/case-study.md).
 
 ## The second ROM: a golf course that mows itself

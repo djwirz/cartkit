@@ -43,4 +43,4 @@ def test_shadow_sprite_table_is_at_0200(symbols: dict[str, int]) -> None:
 def test_source_files_are_listed_relative_to_the_repo(dbg_text: str) -> None:
     # Mesen finds the source by walking up from the .dbg file's folder (build/).
     names = {m["name"] for m in FILE_LINE.finditer(dbg_text)}
-    assert {"src/main.s", "src/header.s"} <= names
+    assert {"roms/cartkit/src/main.s", "shared/header.s"} <= names

@@ -24,22 +24,23 @@ A game; sound; scrolling; animation; mappers beyond NROM ([ADR 0003](adr/0003-nr
 ## 4. How the loop works
 
 ```
-src/*.s ─ca65─▶ build/*.o ─ld65 (cfg/nrom.cfg)─▶ build/cartkit.nes ─▶ Mesen 2   (make run, by eye)
-assets/*.png ─tools/png2chr.py─▶ build/*.chr ─(linked in)─▲                └▶ cynes + pytest (make test, in CI)
+  *.s ──ca65─▶ build/*.o ─ld65 (cfg/nrom.cfg)─▶ build/cartkit.nes ─▶ Mesen 2   (make run, by eye)
+  *.png ─tools/png2chr.py─▶ build/*.chr ─(linked in)─▲                └▶ cynes + pytest (make test, in CI)
 ```
 
-- **Source:** ca65 assembly in `src/`: a header, reset code, an NMI handler (vertical-blank interrupt) that copies sprite data to the PPU by DMA and reads the controller, and a main loop.
+- **Source:** ca65 assembly in `roms/cartkit/src/`, with the header in `shared/header.s` (the `*.png` above are in `roms/cartkit/assets/`): a header, reset code, an NMI handler (vertical-blank interrupt) that copies sprite data to the PPU by DMA and reads the controller, and a main loop.
 - **Linker config:** `cfg/nrom.cfg`, written by hand, not copied from a library ([ADR 0004](adr/0004-make-and-python-tools.md)). It lays out the iNES header, 32 KiB of program ROM and 8 KiB of tile ROM.
 - **Assets:** 8x8-pixel tiles drawn as small PNGs with at most four colours; `tools/png2chr.py` writes the NES's two-bit-per-pixel tile format and a palette include ([ADR 0006](adr/0006-python-asset-pipeline.md)).
 - **Run by eye:** `make run` builds and opens the ROM in Mesen 2, the debugger-grade emulator ([ADR 0005](adr/0005-mesen-for-humans-cynes-for-ci.md)).
 - **Run by machine:** `make test` builds the ROM and runs pytest. The tests use the `cynes` Python package to run the ROM headless, press buttons and read the frame ([ADR 0007](adr/0007-ci-builds-and-runs-the-rom-headless.md)).
 
-## 5. Layout (proposed)
+## 5. Layout
 
 ```
-src/            ca65 source (main.s, header, nmi, input, ...)
+roms/cartkit/   this ROM: src/main.s, assets/ (PNG art, palettes)
+roms/mow/       the second ROM, the same way
+shared/         header.s, the iNES header both ROMs use
 cfg/nrom.cfg    ld65 memory map
-assets/         PNG art
 tools/          png2chr.py and friends (Python)
 tests/          pytest: tool unit tests, headless ROM tests
 docs/           spec, ADRs, dev-loop notes

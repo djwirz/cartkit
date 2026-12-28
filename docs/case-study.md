@@ -14,7 +14,7 @@ It is a curiosity project. It does not show cloud, web, data, LLM or healthcare 
 
 ## How it works
 
-- **Source and build.** ca65 assembly in `src/`, linked by ld65 with a hand-written NROM memory map (`cfg/nrom.cfg`). `make` builds `build/cartkit.nes` and a symbol file.
+- **Source and build.** ca65 assembly in `roms/cartkit/src/`, linked by ld65 with a hand-written NROM memory map (`cfg/nrom.cfg`). `make` builds `build/cartkit.nes` and a symbol file.
 - **Art.** Tiles are small indexed PNGs; a Python tool turns them into the NES's two-bit-per-pixel tile format, and palettes live in a TOML file (ADR 0008).
 - **Frame loop.** Each frame the vertical-blank interrupt copies a shadow sprite table to the PPU by DMA and reads the controller; the main loop waits for that and moves the sprite (ADR 0009).
 - **Dev loop.** `make run` opens the ROM in Mesen, `make watch` rebuilds and reopens on every save, and Mesen loads the debug symbols (ADR 0010). The details and the macOS setup are in [dev-loop.md](dev-loop.md).
@@ -41,7 +41,7 @@ Each is a short record in [docs/adr/](adr/), written in the pull request that ma
 
 The tests assert behaviour, never exact pixels or cycle timing: a sprite exists at the start; each d-pad direction moves it that way by about a pixel per frame; it stops on release; after holding a direction for a long time it is still whole, on screen and above the floor. The ROM was also run in Mesen headless with a script, and Mesen and `cynes` gave the same numbers for the sprite's position and its limits. Two checks were done by eye in Mesen: the ship and floor look right, and the ship flies with the d-pad.
 
-Not covered, and said so wherever it matters: whether the code fits in the vertical blank on real hardware, exact cycle timing, anything that differs between the emulators and a real console, and whether the debugger's source view shows `src/main.s` (the labels were checked, the source view was not). Hardware facts written from memory were marked unverified until a run confirmed them (see below).
+Not covered, and said so wherever it matters: whether the code fits in the vertical blank on real hardware, exact cycle timing, anything that differs between the emulators and a real console, and whether the debugger's source view shows `roms/cartkit/src/main.s` (the labels were checked, the source view was not). Hardware facts written from memory were marked unverified until a run confirmed them (see below).
 
 ## Numbers, in words
 

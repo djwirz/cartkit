@@ -56,8 +56,8 @@ X_MAX = 248                 ; 256 - 8: the sprite's right edge stays on screen
 Y_MIN = 7                   ; top edge at y = 8, clear of the top overscan lines
 Y_MAX = 199
 
-BRICK_TILE = 1              ; tile 1 of assets/background.png
-SHIP_TILE  = 1              ; tile 1 of assets/sprites.png
+BRICK_TILE = 1              ; tile 1 of roms/cartkit/assets/background.png
+SHIP_TILE  = 1              ; tile 1 of roms/cartkit/assets/sprites.png
 
 .segment "ZEROPAGE"
 buttons:  .res 1            ; controller state, written by the NMI handler
@@ -113,7 +113,7 @@ reset:
     sta PPUADDR         ; then low byte
     ldx #0
 @palette:
-    lda palette,x       ; palette: generated into build/palette.inc from assets/palettes.toml
+    lda palette,x       ; palette: generated into build/palette.inc from roms/cartkit/assets/palettes.toml
     sta PPUDATA
     inx
     cpx #32

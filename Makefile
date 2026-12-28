@@ -11,8 +11,10 @@ MESEN ?= /Applications/Mesen.app/Contents/MacOS/Mesen
 BUILD := build
 CARTKIT_ROM := $(BUILD)/cartkit.nes
 DBG   := $(BUILD)/cartkit.dbg
-SRC   := $(wildcard src/*.s)
-OBJ   := $(patsubst src/%.s,$(BUILD)/%.o,$(SRC))
+# Its source and art are in roms/cartkit/; the header both ROMs use is in shared/ (ADR 0018).
+CARTKIT_DIR := roms/cartkit
+# Link order: the header first.
+OBJ   := $(BUILD)/header.o $(BUILD)/main.o
 
 # The second ROM, a golf course that mows itself (ADR 0011). It shares the tools, the
 # linker config and the header with cartkit; its own source and art are in roms/mow/.
@@ -37,19 +39,22 @@ $(CARTKIT_ROM): $(OBJ) cfg/nrom.cfg
 # Each tile sheet is padded to 4096 bytes, one NES pattern table.
 GENERATED := $(BUILD)/bg.chr $(BUILD)/sprites.chr $(BUILD)/palette.inc
 
-$(BUILD)/bg.chr: assets/background.png tools/png2chr.py | $(BUILD)
+$(BUILD)/bg.chr: $(CARTKIT_DIR)/assets/background.png tools/png2chr.py | $(BUILD)
 	uv run python tools/png2chr.py $< -o $@ --size 4096
 
-$(BUILD)/sprites.chr: assets/sprites.png tools/png2chr.py | $(BUILD)
+$(BUILD)/sprites.chr: $(CARTKIT_DIR)/assets/sprites.png tools/png2chr.py | $(BUILD)
 	uv run python tools/png2chr.py $< -o $@ --size 4096
 
-$(BUILD)/palette.inc: assets/palettes.toml tools/mkpalette.py | $(BUILD)
+$(BUILD)/palette.inc: $(CARTKIT_DIR)/assets/palettes.toml tools/mkpalette.py | $(BUILD)
 	uv run python tools/mkpalette.py $< -o $@
 
 # -g puts debug info in the object so ld65 can write the .dbg symbol file Mesen loads
 # (ADR 0010). --create-dep writes a .d file listing included files, so edits to them rebuild.
-$(BUILD)/%.o: src/%.s | $(BUILD)
-	$(CA65) -g -I $(BUILD) --bin-include-dir $(BUILD) --create-dep $(BUILD)/$*.d -o $@ $<
+$(BUILD)/header.o: shared/header.s | $(BUILD)
+	$(CA65) -g --create-dep $(BUILD)/header.d -o $@ $<
+
+$(BUILD)/main.o: $(CARTKIT_DIR)/src/main.s | $(BUILD)
+	$(CA65) -g -I $(BUILD) --bin-include-dir $(BUILD) --create-dep $(BUILD)/main.d -o $@ $<
 
 # main.s pulls in the generated tiles and palette; the .d file may not list .incbin
 # files, so name them here to be sure edits to the art rebuild the ROM.
@@ -78,7 +83,7 @@ MOW_DRAWINGS := $(addprefix $(MOW_DIR)/assets/,course.txt tee.txt fairway.txt gr
 $(MOW)/course.inc: $(MOW_DRAWINGS) $(MOW_DIR)/assets/mower.png tools/mkcourse.py tools/mkmower.py | $(MOW)
 	uv run python tools/mkcourse.py $< --tee $(MOW_DIR)/assets/tee.txt --fairway $(MOW_DIR)/assets/fairway.txt --green $(MOW_DIR)/assets/green.txt -o $@
 
-$(MOW)/header.o: src/header.s | $(MOW)
+$(MOW)/header.o: shared/header.s | $(MOW)
 	$(CA65) -g --create-dep $(MOW)/header.d -o $@ $<
 
 $(MOW)/main.o: $(MOW_DIR)/src/main.s $(MOW_GENERATED) | $(MOW)
@@ -91,7 +96,7 @@ run: $(BUILD)/$(ROM).nes
 
 # Rebuild and reload whenever a source, config, asset or tool file changes.
 watch:
-	uv run watchfiles --target-type command "$(MAKE) run ROM=$(ROM)" src cfg assets tools roms
+	uv run watchfiles --target-type command "$(MAKE) run ROM=$(ROM)" shared cfg tools roms
 
 # The README's animated GIF, played from the ROM by tools/capture_gif.py in cynes. The
 # same ROM gives the same file; the GIF is committed, regenerate it after changing the ROM.
