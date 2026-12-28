@@ -36,7 +36,7 @@ def test_code_labels_are_inside_program_rom(symbols: dict[str, int]) -> None:
 
 
 def test_shadow_sprite_table_is_at_0200(symbols: dict[str, int]) -> None:
-    # tests/test_sprite.py reads sprite 0 at $0200 and $0203 (ADR 0009).
+    # tests/test_cartkit.py reads sprite 0 at $0200 and $0203 (ADR 0009).
     assert symbols["oam"] == 0x0200
 
 

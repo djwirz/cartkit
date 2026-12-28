@@ -2,7 +2,7 @@
 
 Status: Living document · Date: 2026-12-28 · Owner: Dan
 
-How a ROM is laid out in this repo and how it appears on the [site](site/README.md). The decision is [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md). **Only the folder move (slice 1 of section 7) is built**: there are no manifests, generated site or menu yet. What each ROM does stays in its own spec ([cartkit](spec.md), [mow](mow-spec.md)).
+How a ROM is laid out in this repo and how it appears on the [site](site/README.md). The decision is [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md). **Slices 1 and 2 of section 7 are built** (the folder move, the manifests and shared rules): there is no generated site or menu yet. What each ROM does stays in its own spec ([cartkit](spec.md), [mow](mow-spec.md)).
 
 Items marked **(unverified)** were not checked by running code or against a source.
 
@@ -20,12 +20,12 @@ docs/site/   the parts of the site no single ROM owns: style.css, research pages
 
 - The folder name is the ROM's name: it builds `build/<name>.nes` and `build/<name>.dbg`.
 - `site/` holds what the website needs for that ROM: the page's words, its pictures, any extra CSS.
-- `rom.mk` is optional, for build steps only this ROM has (`mow`: the course and mower tools).
+- `rom.mk` is optional, for what only this ROM has: build steps (`mow`: the course and mower tools) or a different recording (below). The `Makefile` names the variables it may set.
 - `docs/ship.gif` stays where it is, because the README shows it. `cartkit`'s manifest points to it.
 
 ## 2. The manifest
 
-`roms/<name>/rom.toml`. Paths are relative to the repo root. A sketch; the slice that adds it may rename keys, and updates this section.
+`roms/<name>/rom.toml`. Paths are relative to the repo root. Today's manifests hold only `description`; `[site]` below is a sketch that the site slice adds, renaming keys if it needs to.
 
 ```toml
 # Its presence is what makes the folder a ROM.
@@ -69,10 +69,10 @@ A custom bottom strip or background (`css`) is optional. Without it the page is 
 
 ## 4. Build and test
 
-- The `Makefile` finds ROMs by `roms/*/rom.toml` and gives each the same rules: tiles, palette, assemble, link. Whether GNU Make 3.81 (the version on this Mac) handles the generated rules cleanly is **(unverified)**.
+- The `Makefile` finds ROMs by `roms/*/rom.toml` and gives each the same rules: tiles, palette, assemble, link, with its intermediate files in `build/<name>/`. GNU Make 3.81 (the version on this Mac) handles the generated rules: checked with a clean, a repeated and a parallel (`-j8`) build, and rebuilds after touching the shared header and a ROM's art.
 - `make run ROM=<name>` and `make watch ROM=<name>` work as now, default `cartkit`.
-- `make gif ROM=<name>` re-records one ROM. The default is the scripted button presses of `tools/capture_gif.py`; a ROM that needs something else says so in its `rom.mk`, as `mow` will.
-- `make site` writes the site to `build/site/`. `make test` runs it.
+- `make gif ROM=<name>` re-records one ROM, default `cartkit`. The default is the scripted button presses of `tools/capture_gif.py`, written to `roms/<name>/site/<name>.gif`; a ROM that needs something else says so in its `rom.mk`, as `cartkit` does (to `docs/ship.gif`) and `mow` does (its own tool, three pictures into `docs/site/`).
+- Not built yet: `make site` writes the site to `build/site/`. `make test` runs it.
 - CI uploads `build/*.nes`. The Pages workflow runs `make site` or the same tool, and also triggers on changes under `roms/` and to the generator.
 
 ## 5. The site
@@ -100,7 +100,7 @@ Dan chose the menu (mock-up, 2026-12-28) over a row of pictures.
 ## 7. Slices (one PR each)
 
 1. **Move cartkit** to `roms/cartkit/` and the header to `shared/`. Done when tests pass and `cartkit.nes` and `mow.nes` are byte-for-byte what they were. Updates `README.md`, `CLAUDE.md`, `docs/dev-loop.md`, `docs/spec.md` and `tools/`. **Built**: both ROMs hashed the same before and after.
-2. **Manifests and shared rules.** `rom.toml` for both, `rom.mk` for `mow`, the `Makefile` finds ROMs, shared tests, CI uploads by pattern. The ROMs stay byte-for-byte the same.
+2. **Manifests and shared rules.** `rom.toml` for both, `rom.mk` for `mow`, the `Makefile` finds ROMs, shared tests, CI uploads by pattern. The ROMs stay byte-for-byte the same. **Built**: both ROMs hashed the same before and after.
 3. **Generated site, same look.** The generator reproduces today's pages, toggle included. Pages publishes its output. Done when old and new look the same in a browser.
 4. **The menu.** Replaces the toggle, `theme.js` stops naming `mower`, and a short "adding a ROM" checklist is added.
 

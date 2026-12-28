@@ -9,85 +9,66 @@ LD65 ?= ld65
 MESEN ?= /Applications/Mesen.app/Contents/MacOS/Mesen
 
 BUILD := build
-CARTKIT_ROM := $(BUILD)/cartkit.nes
-DBG   := $(BUILD)/cartkit.dbg
-# Its source and art are in roms/cartkit/; the header both ROMs use is in shared/ (ADR 0018).
-CARTKIT_DIR := roms/cartkit
-# Link order: the header first.
-OBJ   := $(BUILD)/header.o $(BUILD)/main.o
 
-# The second ROM, a golf course that mows itself (ADR 0011). It shares the tools, the
-# linker config and the header with cartkit; its own source and art are in roms/mow/.
-MOW_DIR := roms/mow
-MOW     := $(BUILD)/mow
-MOW_ROM := $(BUILD)/mow.nes
-MOW_OBJ := $(MOW)/header.o $(MOW)/main.o
-MOW_GENERATED := $(MOW)/bg.chr $(MOW)/sprites.chr $(MOW)/mower.inc $(MOW)/palette.inc $(MOW)/course.inc
+# A folder under roms/ with a rom.toml is a ROM, named after the folder (ADR 0018). Nothing
+# here lists them.
+ROMS := $(patsubst roms/%/rom.toml,%,$(wildcard roms/*/rom.toml))
+NES  := $(ROMS:%=$(BUILD)/%.nes)
 
-# Which ROM `make run` and `make watch` open: cartkit (the first) or mow.
+# Which ROM `make run`, `make watch` and `make gif` use.
 ROM ?= cartkit
 
 .PHONY: rom run watch gif test clean
 .DEFAULT_GOAL := rom
 
-rom: $(CARTKIT_ROM) $(MOW_ROM)
+rom: $(NES)
 
-$(CARTKIT_ROM): $(OBJ) cfg/nrom.cfg
-	$(LD65) -C cfg/nrom.cfg --dbgfile $(DBG) -o $@ $(OBJ)
+# A ROM's own build steps, if it has any, in roms/<name>/rom.mk. It may set:
+#   <name>_GENERATED    more files in build/<name>/ that main.s needs
+#   <name>_OWN_SPRITES  non-empty if it has its own rule for build/<name>/sprites.chr
+#   <name>_GIF          where `make gif` writes (default roms/<name>/site/<name>.gif)
+#   <name>_GIF_CMD      the command that records it (default tools/capture_gif.py)
+-include $(wildcard roms/*/rom.mk)
 
-# Generated assets (ADR 0006, ADR 0008): PNG -> tiles, TOML -> palette include.
-# Each tile sheet is padded to 4096 bytes, one NES pattern table.
-GENERATED := $(BUILD)/bg.chr $(BUILD)/sprites.chr $(BUILD)/palette.inc
+# Generated assets (ADR 0006, ADR 0008): PNG -> tiles, TOML -> palette include. Each tile
+# sheet is padded to 4096 bytes, one NES pattern table.
+define SPRITES_RULE
+$(BUILD)/$(1)/sprites.chr: roms/$(1)/assets/sprites.png tools/png2chr.py | $(BUILD)/$(1)
+	uv run python tools/png2chr.py $$< -o $$@ --size 4096
+endef
 
-$(BUILD)/bg.chr: $(CARTKIT_DIR)/assets/background.png tools/png2chr.py | $(BUILD)
-	uv run python tools/png2chr.py $< -o $@ --size 4096
-
-$(BUILD)/sprites.chr: $(CARTKIT_DIR)/assets/sprites.png tools/png2chr.py | $(BUILD)
-	uv run python tools/png2chr.py $< -o $@ --size 4096
-
-$(BUILD)/palette.inc: $(CARTKIT_DIR)/assets/palettes.toml tools/mkpalette.py | $(BUILD)
-	uv run python tools/mkpalette.py $< -o $@
-
+# The rules every ROM gets; $(1) is its name. $$ delays a $ until make runs the rule.
 # -g puts debug info in the object so ld65 can write the .dbg symbol file Mesen loads
-# (ADR 0010). --create-dep writes a .d file listing included files, so edits to them rebuild.
-$(BUILD)/header.o: shared/header.s | $(BUILD)
-	$(CA65) -g --create-dep $(BUILD)/header.d -o $@ $<
+# (ADR 0010). --create-dep writes a .d file listing included files, so edits to them
+# rebuild. It may not list .incbin files, so the generated files are named as well.
+define ROM_RULES
+$(BUILD)/$(1):
+	mkdir -p $$@
 
-$(BUILD)/main.o: $(CARTKIT_DIR)/src/main.s | $(BUILD)
-	$(CA65) -g -I $(BUILD) --bin-include-dir $(BUILD) --create-dep $(BUILD)/main.d -o $@ $<
+$(BUILD)/$(1)/bg.chr: roms/$(1)/assets/background.png tools/png2chr.py | $(BUILD)/$(1)
+	uv run python tools/png2chr.py $$< -o $$@ --size 4096
 
-# main.s pulls in the generated tiles and palette; the .d file may not list .incbin
-# files, so name them here to be sure edits to the art rebuild the ROM.
-$(BUILD)/main.o: $(GENERATED)
+$(BUILD)/$(1)/palette.inc: roms/$(1)/assets/palettes.toml tools/mkpalette.py | $(BUILD)/$(1)
+	uv run python tools/mkpalette.py $$< -o $$@
 
-$(BUILD) $(MOW):
-	mkdir -p $@
+$(BUILD)/$(1)/header.o: shared/header.s | $(BUILD)/$(1)
+	$(CA65) -g --create-dep $(BUILD)/$(1)/header.d -o $$@ $$<
 
-$(MOW_ROM): $(MOW_OBJ) cfg/nrom.cfg
-	$(LD65) -C cfg/nrom.cfg --dbgfile $(BUILD)/mow.dbg -o $@ $(MOW_OBJ)
+$(BUILD)/$(1)/main.o: roms/$(1)/src/main.s $(addprefix $(BUILD)/$(1)/,bg.chr sprites.chr palette.inc $($(1)_GENERATED)) | $(BUILD)/$(1)
+	$(CA65) -g -I $(BUILD)/$(1) --bin-include-dir $(BUILD)/$(1) --create-dep $(BUILD)/$(1)/main.d -o $$@ $$<
 
-$(MOW)/bg.chr: $(MOW_DIR)/assets/background.png tools/png2chr.py | $(MOW)
-	uv run python tools/png2chr.py $< -o $@ --size 4096
+# Link order: the header first.
+$(BUILD)/$(1).nes: $(BUILD)/$(1)/header.o $(BUILD)/$(1)/main.o cfg/nrom.cfg
+	$(LD65) -C cfg/nrom.cfg --dbgfile $(BUILD)/$(1).dbg -o $$@ $(BUILD)/$(1)/header.o $(BUILD)/$(1)/main.o
 
-# One run writes both the sprite tiles and the tables that place them.
-$(MOW)/sprites.chr: $(MOW_DIR)/assets/mower.png $(MOW_DIR)/assets/sprites.png tools/mkmower.py tools/png2chr.py | $(MOW)
-	uv run python tools/mkmower.py $(MOW_DIR)/assets/mower.png $(MOW_DIR)/assets/sprites.png --chr $(MOW)/sprites.chr --inc $(MOW)/mower.inc
+-include $(BUILD)/$(1)/header.d $(BUILD)/$(1)/main.d
+endef
 
-$(MOW)/mower.inc: $(MOW)/sprites.chr ;
+$(foreach name,$(ROMS),$(eval $(call ROM_RULES,$(name))))
+$(foreach name,$(ROMS),$(if $($(name)_OWN_SPRITES),,$(eval $(call SPRITES_RULE,$(name)))))
 
-$(MOW)/palette.inc: $(MOW_DIR)/assets/palettes.toml tools/mkpalette.py | $(MOW)
-	uv run python tools/mkpalette.py $< -o $@
-
-# The golf hole: a text drawing -> tile map, palette areas and route (ADR 0013).
-MOW_DRAWINGS := $(addprefix $(MOW_DIR)/assets/,course.txt tee.txt fairway.txt green.txt)
-$(MOW)/course.inc: $(MOW_DRAWINGS) $(MOW_DIR)/assets/mower.png tools/mkcourse.py tools/mkmower.py | $(MOW)
-	uv run python tools/mkcourse.py $< --tee $(MOW_DIR)/assets/tee.txt --fairway $(MOW_DIR)/assets/fairway.txt --green $(MOW_DIR)/assets/green.txt -o $@
-
-$(MOW)/header.o: shared/header.s | $(MOW)
-	$(CA65) -g --create-dep $(MOW)/header.d -o $@ $<
-
-$(MOW)/main.o: $(MOW_DIR)/src/main.s $(MOW_GENERATED) | $(MOW)
-	$(CA65) -g -I $(MOW) --bin-include-dir $(MOW) --create-dep $(MOW)/main.d -o $@ $<
+GIF     = $(or $($(ROM)_GIF),roms/$(ROM)/site/$(ROM).gif)
+GIF_CMD = $(or $($(ROM)_GIF_CMD),uv run python tools/capture_gif.py $(BUILD)/$(ROM).nes -o $(GIF))
 
 # Build, then open a ROM (ROM=mow for the second) in a fresh Mesen, replacing the one this started last time
 # (tools/runmesen.py, ADR 0010). A Mesen you started by hand is never touched.
@@ -98,12 +79,12 @@ run: $(BUILD)/$(ROM).nes
 watch:
 	uv run watchfiles --target-type command "$(MAKE) run ROM=$(ROM)" shared cfg tools roms
 
-# The README's animated GIF, played from the ROM by tools/capture_gif.py in cynes. The
-# same ROM gives the same file; the GIF is committed, regenerate it after changing the ROM.
-gif: rom
-	uv run python tools/capture_gif.py $(CARTKIT_ROM) -o docs/ship.gif
+# Re-record one ROM's committed recording, played from the ROM in cynes. The same ROM gives
+# the same file; regenerate it after changing the ROM. cartkit's is the README's GIF.
+gif: $(BUILD)/$(ROM).nes
+	$(GIF_CMD)
 
-# ruff for the Python, pytest for the ROM file (and later the tools and headless runs).
+# ruff for the Python, pytest for the ROM files, the tools and headless runs.
 test: rom
 	uv run ruff check .
 	uv run ruff format --check .
@@ -111,5 +92,3 @@ test: rom
 
 clean:
 	rm -rf $(BUILD)
-
--include $(OBJ:.o=.d) $(MOW_OBJ:.o=.d)
