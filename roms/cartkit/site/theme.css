@@ -1,0 +1,7 @@
+/* cartkit's strip: the ROM's bricks sliding past, its ship flying over them. */
+[data-theme=index] .floor::after{left:0;right:-32px;bottom:0;height:32px;background:url(brick.png) repeat-x;background-size:32px 32px;animation:index-ground 1.2s linear infinite}
+[data-theme=index] .floor::before{left:0;top:8px;width:32px;height:32px;background:url(sprite.png) no-repeat;background-size:32px 32px;animation:index-fly 14s linear infinite,index-bob 1.6s steps(4) infinite alternate}
+@keyframes index-ground{to{transform:translateX(-32px)}}
+@keyframes index-fly{from{left:-32px}to{left:100%}}
+@keyframes index-bob{from{transform:translateY(-4px)}to{transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){[data-theme=index] .floor::before,[data-theme=index] .floor::after{animation:none}[data-theme=index] .floor::before{left:75%}}

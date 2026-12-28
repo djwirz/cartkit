@@ -1,7 +1,8 @@
-/* Layout idea: the page is the game's screen. Its sky behind everything, its bricks and ship along the bottom. */
+/* Layout idea: the page is the game's screen: its background behind everything, a moving strip along
+   the bottom. This file is what every look shares. tools/mksite.py adds each ROM's six colours and its
+   own roms/<name>/site/theme.css after it. */
 :root{
-  --paper:#4c9aec; --card:#f4f9ff; --ink:#0a132b; --soft:#3b4a68; --line:#0a132b;
-  --link:#0d3f8c; --warn:#7a3f00; --warnbg:#ffe7b3;
+  --warn:#7a3f00; --warnbg:#ffe7b3;
   --display:"Pixelify Sans", "Trebuchet MS", sans-serif;
   --body:"Atkinson Hyperlegible", Verdana, sans-serif;
   color-scheme:light;
@@ -25,7 +26,7 @@ p{margin:0 0 14px}
 .screen img{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px}
 .screen figcaption{color:#c9cbd6;font-size:.9rem;padding-top:10px}
 .cards{display:grid;gap:14px}
-.card{background:var(--card);border:2px solid var(--line);border-radius:0;padding:16px 18px;box-shadow:6px 6px 0 rgba(10,19,43,.35)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:0;padding:16px 18px;box-shadow:6px 6px 0 var(--shadow)}
 .card p:last-child,.card dl:last-child,.card ul:last-child{margin-bottom:0}
 a.card{display:block;text-decoration:none;color:var(--ink);}
 a.card h3{color:var(--link);text-decoration:underline}
@@ -40,40 +41,13 @@ li{margin-bottom:6px}
 .sources li{font-size:.95rem}
 .sources a{overflow-wrap:anywhere}
 footer{margin-top:48px;font-size:.9rem;padding-bottom:20px}
+/* The strip at the bottom. A ROM's theme.css draws in it; without one it is flat colour. */
 .floor{position:fixed;left:0;right:0;bottom:0;height:80px;overflow:hidden;pointer-events:none;background:var(--paper)}
-.floor::after{content:"";position:absolute;left:0;right:-32px;bottom:0;height:32px;background:url(brick.png) repeat-x;background-size:32px 32px;image-rendering:pixelated;animation:ground 1.2s linear infinite}
-.floor::before{content:"";position:absolute;left:0;top:8px;width:32px;height:32px;background:url(sprite.png) no-repeat;background-size:32px 32px;image-rendering:pixelated;animation:fly 14s linear infinite,bob 1.6s steps(4) infinite alternate}
-@keyframes ground{to{transform:translateX(-32px)}}
-@keyframes fly{from{left:-32px}to{left:100%}}
-@keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(6px)}}
-@media (prefers-reduced-motion:reduce){.floor::before,.floor::after{animation:none}.floor::before{left:75%}}
+.floor::before,.floor::after{content:"";position:absolute;image-rendering:pixelated}
 body{padding-bottom:80px}
 html{scroll-padding-bottom:80px}
 @media (max-width:460px){dl.facts{grid-template-columns:1fr;gap:0}dl.facts dd{margin-bottom:8px}}
 
-/* Two versions of the words and pictures: see theme.js. */
-.mower-only{display:none}
-[data-theme=mower] .mower-only{display:revert}
-[data-theme=mower] .ship-only{display:none}
-
-/* The mower version: the page is a lawn mowed in stripes, and the mower crosses
-   the bottom, leaving a light stripe behind it. */
-[data-theme=mower]{
-  --paper:#8fcd6c; --stripe:#83c261; --card:#f6fbef; --ink:#0b2108; --soft:#35502f;
-  --line:#0b2108; --link:#14532d;
-  /* the four greens of the ROM, as the recording shows them */
-  --rough:#083a00; --grass:#087c00; --light:#4cd020;
-  background:var(--paper);
-}
-[data-theme=mower] body,[data-theme=mower] .floor{background:repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
-[data-theme=mower] .card{box-shadow:6px 6px 0 rgba(11,33,8,.35)}
-[data-theme=mower] .floor::after{left:-32px;right:auto;bottom:8px;width:16px;height:32px;background:var(--light);box-shadow:0 8px 0 var(--rough),0 -8px 0 var(--rough);animation:trail 14s linear infinite}
-[data-theme=mower] .floor::before{top:auto;bottom:8px;width:48px;background:url(mower.png) no-repeat;background-size:48px 32px;z-index:1;animation:fly 14s linear infinite}
-[data-theme=mower] .floor{background:linear-gradient(var(--rough),var(--rough)) bottom/100% 48px no-repeat,repeating-linear-gradient(90deg,var(--paper) 0 64px,var(--stripe) 64px 128px)}
-[data-theme=mower] .floor::before{margin-left:-8px}
-@keyframes trail{from{width:16px}to{width:calc(100% + 48px)}}
-@media (prefers-reduced-motion:reduce){[data-theme=mower] .floor::before,[data-theme=mower] .floor::after{animation:none}[data-theme=mower] .floor::after{width:calc(75% + 48px)}}
-
-/* The switch between the two versions, at the end of the page links. */
+/* The switch between the versions, at the end of the page links. */
 nav .switch{margin-left:auto;border:2px solid var(--ink);padding:0 10px;font-size:.85rem;text-decoration:none}
 html:not(.js) nav .needs-js{display:none}

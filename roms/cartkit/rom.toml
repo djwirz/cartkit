@@ -1,2 +1,24 @@
 # Its presence is what makes the folder a ROM (ADR 0018, docs/roms-spec.md).
 description = "A ship on a brick floor, moved with the d-pad."
+
+[site]
+label       = "Spaceship"
+order       = 1
+page        = "index.html"
+title       = "A homemade Nintendo game file"
+summary     = "A small ship you fly over a brick floor. A homemade program for the old Nintendo console, made to learn how it works. Not really a game yet."
+words       = "roms/cartkit/site/words.html"
+gif         = "docs/ship.gif"
+gif_alt     = "A small ship flying around a blue sky above a brick floor"
+preview     = "roms/cartkit/site/cartkit-preview.png"
+preview_alt = "A small ship in a blue sky above a brick floor"
+css         = "roms/cartkit/site/theme.css"
+search      = "A plain-language page about a homemade program in the NES (Nintendo) game file format that runs in an emulator. It shows a short recording and links to notes on drawing pixel art and on putting it on a real cartridge."
+
+[site.theme]
+paper = "#4c9aec"
+card  = "#f4f9ff"
+ink   = "#0a132b"
+soft  = "#3b4a68"
+line  = "#0a132b"
+link  = "#0d3f8c"

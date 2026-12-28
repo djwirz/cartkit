@@ -2,7 +2,7 @@
 
 Status: Living document · Date: 2026-12-28 · Owner: Dan
 
-How a ROM is laid out in this repo and how it appears on the [site](site/README.md). The decision is [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md). **Slices 1 and 2 of section 7 are built** (the folder move, the manifests and shared rules): there is no generated site or menu yet. What each ROM does stays in its own spec ([cartkit](spec.md), [mow](mow-spec.md)).
+How a ROM is laid out in this repo and how it appears on the [site](site/README.md). The decision is [ADR 0018](adr/0018-one-folder-and-manifest-per-rom.md). **Slices 1 to 3 of section 7 are built** (the folder move, the manifests and shared rules, the generated site): there is no menu yet. What each ROM does stays in its own spec ([cartkit](spec.md), [mow](mow-spec.md)).
 
 Items marked **(unverified)** were not checked by running code or against a source.
 
@@ -25,22 +25,26 @@ docs/site/   the parts of the site no single ROM owns: style.css, research pages
 
 ## 2. The manifest
 
-`roms/<name>/rom.toml`. Paths are relative to the repo root. Today's manifests hold only `description`; `[site]` below is a sketch that the site slice adds, renaming keys if it needs to.
+`roms/<name>/rom.toml`. Paths are relative to the repo root. `mow`'s, shortened; `tools/mksite.py` names any key that is missing.
 
 ```toml
 # Its presence is what makes the folder a ROM.
 description = "A golf course that mows itself."
 
 [site]                      # leave the table out to keep a ROM off the site
-label   = "Mower"           # the name in the menu
-order   = 2                 # place in the menu
-page    = "mower.html"      # published address
-words   = "roms/mow/site/words.html"
-gif     = "roms/mow/site/mow.gif"
-gif_alt = "A small person pushes a red mower across striped grass."
-preview = "roms/mow/site/preview.png"   # 1200x630, for shared links
-thumb   = "roms/mow/site/thumb.png"     # small picture in the menu
-css     = "roms/mow/site/theme.css"     # optional
+label       = "Mower"        # the name in the menu
+order       = 2              # place in the menu; the first is the research pages' default
+page        = "mower.html"   # published address
+title       = "A golf course that mows itself"
+summary     = "..."          # the description shared links show
+words       = "roms/mow/site/words.html"     # {{recording}} marks where the GIF goes
+gif         = "roms/mow/site/mow.gif"
+gif_alt     = "..."
+preview     = "roms/mow/site/mow-preview.png"  # 1200x630, for shared links
+preview_alt = "..."
+css         = "roms/mow/site/theme.css"      # optional
+# search = "..."             # optional: the claude:search description
+# thumb comes with the menu: the small picture there
 
 [site.theme]
 paper = "#8fcd6c"
@@ -60,20 +64,20 @@ link  = "#14532d"
 - Its own behaviour tests, `tests/test_<name>.py`.
 
 **To appear on the site**, also every `[site]` key except `css`:
-- words that say what works today and what has not been tried;
+- a title, a description, and words that say what works today and what has not been tried;
 - a committed recording made from the ROM, a menu picture and a link-preview picture;
 - the six theme colours, readable as text on their backgrounds;
 - **a mock-up of the look, approved by Dan** before it is built.
 
-A custom bottom strip or background (`css`) is optional. Without it the page is flat colour with no moving strip.
+A custom bottom strip or background (`css`) is optional. Without it the page is flat colour with no moving strip. One style sheet holds every look, so each rule in it starts with `[data-theme=<page name without .html>]`; a test checks this.
 
 ## 4. Build and test
 
 - The `Makefile` finds ROMs by `roms/*/rom.toml` and gives each the same rules: tiles, palette, assemble, link, with its intermediate files in `build/<name>/`. GNU Make 3.81 (the version on this Mac) handles the generated rules: checked with a clean, a repeated and a parallel (`-j8`) build, and rebuilds after touching the shared header and a ROM's art.
 - `make run ROM=<name>` and `make watch ROM=<name>` work as now, default `cartkit`.
-- `make gif ROM=<name>` re-records one ROM, default `cartkit`. The default is the scripted button presses of `tools/capture_gif.py`, written to `roms/<name>/site/<name>.gif`; a ROM that needs something else says so in its `rom.mk`, as `cartkit` does (to `docs/ship.gif`) and `mow` does (its own tool, three pictures into `docs/site/`).
-- Not built yet: `make site` writes the site to `build/site/`. `make test` runs it.
-- CI uploads `build/*.nes`. The Pages workflow runs `make site` or the same tool, and also triggers on changes under `roms/` and to the generator.
+- `make gif ROM=<name>` re-records one ROM, default `cartkit`. The default is the scripted button presses of `tools/capture_gif.py`, written to `roms/<name>/site/<name>.gif`; a ROM that needs something else says so in its `rom.mk`, as `cartkit` does (to `docs/ship.gif`) and `mow` does (its own tool, three pictures into `roms/mow/site/`).
+- `make site` writes the site to `build/site/`. `make test` runs it.
+- CI uploads `build/*.nes`. The Pages workflow runs the same tool, and also triggers on changes under `roms/` and to the generator.
 
 ## 5. The site
 
@@ -101,7 +105,7 @@ Dan chose the menu (mock-up, 2026-12-28) over a row of pictures.
 
 1. **Move cartkit** to `roms/cartkit/` and the header to `shared/`. Done when tests pass and `cartkit.nes` and `mow.nes` are byte-for-byte what they were. Updates `README.md`, `CLAUDE.md`, `docs/dev-loop.md`, `docs/spec.md` and `tools/`. **Built**: both ROMs hashed the same before and after.
 2. **Manifests and shared rules.** `rom.toml` for both, `rom.mk` for `mow`, the `Makefile` finds ROMs, shared tests, CI uploads by pattern. The ROMs stay byte-for-byte the same. **Built**: both ROMs hashed the same before and after.
-3. **Generated site, same look.** The generator reproduces today's pages, toggle included. Pages publishes its output. Done when old and new look the same in a browser.
+3. **Generated site, same look.** The generator reproduces today's pages, toggle included. Pages publishes its output. Done when old and new look the same in a browser. **Built**: at desktop and phone widths the old and new pages had the same text, links, layout and computed styles, apart from renamed classes and the moving strip's momentary position.
 4. **The menu.** Replaces the toggle, `theme.js` stops naming `mower`, and a short "adding a ROM" checklist is added.
 
 **Order against the mower's slices** ([mow-spec](mow-spec.md), section 7):
